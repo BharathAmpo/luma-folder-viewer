@@ -11,6 +11,7 @@ let pdfjsPromise,pdfDocument=null,pdfPageNumber=1,pdfScale=1,pdfFitMode=true,pdf
 const pdfRenderTasks=new Set();
 let mediaNameTimer=null,pdfFullscreenTimer=null,pdfFileNavTimer=null;
 let images=[],filtered=[],visible=[],selectedFolder='__all',rendered=0,currentIndex=0,viewMode='grid',imageViewIndex=0;
+let selectedTypes=new Set(['image','pdf']);
 const BATCH=36,urls=new Set();
 let deferredInstallPrompt=null;
 
@@ -40,7 +41,7 @@ document.querySelector('#installButton').addEventListener('click',async()=>{
   text.innerHTML=ios?'<p>In Safari, tap <strong>Share</strong>, then choose <strong>Add to Home Screen</strong> and tap <strong>Add</strong>.</p>':'<p>Open your browser menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>';dialog.showModal();
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=12',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=13',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -83,13 +84,18 @@ function selectFolder(folder){
   const label=folder==='__all'?'All images':folder;
   document.querySelector('#galleryTitle').textContent=label;
   document.querySelector('#galleryEyebrow').textContent=folder==='__all'?(images[0]?.root||'Library'):'Folder';
-  document.querySelector('#searchInput').value='';applyFilter();
+  document.querySelector('#searchInput').value='';configureTypeFilter();applyFilter();
 }
 
 document.querySelector('#searchInput').addEventListener('input',applyFilter);
+function configureTypeFilter(){
+  const scoped=images.filter(item=>selectedFolder==='__all'||item.folder===selectedFolder),types=[...new Set(scoped.map(item=>item.type))],filter=document.querySelector('#typeFilter');selectedTypes=new Set(types);filter.hidden=types.length<2;
+  filter.querySelectorAll('[data-type-filter]').forEach(button=>{const available=types.includes(button.dataset.typeFilter);button.hidden=!available;button.classList.toggle('active',available);button.setAttribute('aria-pressed',String(available))});
+}
+document.querySelector('#typeFilter').addEventListener('click',event=>{const button=event.target.closest('[data-type-filter]');if(!button)return;const type=button.dataset.typeFilter;if(selectedTypes.has(type)){if(selectedTypes.size===1)return;selectedTypes.delete(type)}else selectedTypes.add(type);button.classList.toggle('active',selectedTypes.has(type));button.setAttribute('aria-pressed',String(selectedTypes.has(type)));applyFilter()});
 function applyFilter(){
   const q=document.querySelector('#searchInput').value.trim().toLowerCase();
-  filtered=images.filter(img=>(selectedFolder==='__all'||img.folder===selectedFolder)&&(!q||img.name.toLowerCase().includes(q)||img.path.toLowerCase().includes(q)));
+  filtered=images.filter(img=>(selectedFolder==='__all'||img.folder===selectedFolder)&&selectedTypes.has(img.type)&&(!q||img.name.toLowerCase().includes(q)||img.path.toLowerCase().includes(q)));
   visible=filtered;rendered=0;imageViewIndex=0;galleryGrid.replaceChildren();document.querySelector('#galleryMeta').textContent=`${filtered.length.toLocaleString()} file${filtered.length===1?'':'s'}`;
   document.querySelector('#noResults').hidden=filtered.length!==0;sentinel.hidden=true;
   if(viewMode==='folder')renderFolderView();else if(viewMode==='image')renderImageView();else{sentinel.hidden=filtered.length===0;renderMore()}
