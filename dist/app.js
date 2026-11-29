@@ -33,15 +33,17 @@ document.querySelector('#refreshButton').addEventListener('click',()=>location.r
 document.querySelector('#hardRefreshButton').addEventListener('click',async()=>{await forgetFolderHandle().catch(console.error);localStorage.removeItem('lumaFolder');localStorage.removeItem('lumaView');location.reload()});
 document.querySelector('#restoreFolder').addEventListener('click',async()=>{const handle=await getFolderHandle().catch(()=>null);if(!handle)return;try{if(await handle.requestPermission({mode:'read'})==='granted'){document.querySelector('#restoreFolder').hidden=true;await loadFiles(await readDirectory(handle),true)}}catch(error){console.error(error)}});
 document.querySelector('#themeButton').addEventListener('click',()=>document.documentElement.classList.toggle('dark'));
-window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredInstallPrompt=event;document.querySelector('#installButton').classList.add('ready')});
-window.addEventListener('appinstalled',()=>{deferredInstallPrompt=null;document.querySelector('#installButton').hidden=true});
-document.querySelector('#installButton').addEventListener('click',async()=>{
-  if(deferredInstallPrompt){deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;return}
-  const dialog=document.querySelector('#installDialog'),ios=/iphone|ipad|ipod/i.test(navigator.userAgent),text=document.querySelector('#installInstructions');
-  text.innerHTML=ios?'<p>In Safari, tap <strong>Share</strong>, then choose <strong>Add to Home Screen</strong> and tap <strong>Add</strong>.</p>':'<p>Open your browser menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>';dialog.showModal();
+const installButton=document.querySelector('#installButton'),isIos=/iphone|ipad|ipod/i.test(navigator.userAgent);
+if(isIos&&!window.matchMedia('(display-mode: standalone)').matches)installButton.hidden=false;
+window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredInstallPrompt=event;installButton.hidden=false;installButton.classList.add('ready')});
+window.addEventListener('appinstalled',()=>{deferredInstallPrompt=null;installButton.hidden=true});
+installButton.addEventListener('click',async()=>{
+  if(deferredInstallPrompt){const prompt=deferredInstallPrompt;deferredInstallPrompt=null;installButton.hidden=true;await prompt.prompt();await prompt.userChoice;return}
+  const dialog=document.querySelector('#installDialog'),text=document.querySelector('#installInstructions');
+  text.innerHTML=isIos?'<p>In Safari, tap <strong>Share</strong>, then choose <strong>Add to Home Screen</strong> and tap <strong>Add</strong>.</p>':'<p>Open the Chrome menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>';dialog.showModal();
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=13',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=14',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{

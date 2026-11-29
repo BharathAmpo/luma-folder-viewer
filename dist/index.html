@@ -9,10 +9,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Luma">
   <title>Luma — Folder image viewer</title>
-  <link rel="manifest" href="manifest.webmanifest?v=13">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="styles.css?v=13">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css?v=14">
 </head>
 <body>
   <div class="app-shell">
@@ -23,7 +23,7 @@
       <div class="actions">
         <button class="icon-button refresh-button" id="refreshButton" type="button" aria-label="Refresh and keep current folder" title="Normal refresh — keep folder">↻</button>
         <button class="icon-button hard-refresh-button" id="hardRefreshButton" type="button" aria-label="Hard refresh and forget current folder" title="Hard refresh — forget folder">⌫</button>
-        <button class="icon-button install-button" id="installButton" type="button" aria-label="Install Luma app" title="Install app">↓</button>
+        <button class="icon-button install-button" id="installButton" type="button" aria-label="Install Luma app" title="Install app" hidden>↓</button>
         <button class="icon-button" id="themeButton" type="button" aria-label="Toggle theme" title="Toggle theme">◐</button>
         <button class="primary compact" id="headerUpload" type="button">Choose folder</button>
       </div>
@@ -129,7 +129,7 @@
     <h2>Install Luma</h2>
     <div id="installInstructions"></div>
   </dialog>
-  <script src="vendor/pdf.min.js?v=13"></script>
-  <script src="app.js?v=13"></script>
+  <script src="vendor/pdf.min.js?v=14"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>
