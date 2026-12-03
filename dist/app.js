@@ -43,7 +43,7 @@ installButton.addEventListener('click',async()=>{
   text.innerHTML=isIos?'<p>In Safari, tap <strong>Share</strong>, then choose <strong>Add to Home Screen</strong> and tap <strong>Add</strong>.</p>':'<p>Open the Chrome menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>';dialog.showModal();
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=17',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=18',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -174,7 +174,7 @@ function cancelPdfRenders(){pdfRenderGeneration++;pdfRenderTasks.forEach(task=>t
 async function renderPdfPages(){
   if(!pdfDocument)return;const loading=document.querySelector('#pdfLoading'),wrap=document.querySelector('#pdfCanvasWrap'),generation=++pdfRenderGeneration,currentPage=pdfPageNumber;loading.hidden=false;loading.textContent='Rendering PDF…';pdfRenderTasks.forEach(task=>task.cancel());pdfRenderTasks.clear();pdfPages.replaceChildren();
   try{
-    const firstPage=await pdfDocument.getPage(1),firstBase=firstPage.getViewport({scale:1});if(pdfFitMode)pdfScale=(wrap.clientWidth-56)/firstBase.width;pdfScale=Math.max(.25,Math.min(4,pdfScale));const frameWidth=firstBase.width*pdfScale;
+    const firstPage=await pdfDocument.getPage(1),firstBase=firstPage.getViewport({scale:1}),wrapStyle=getComputedStyle(wrap),horizontalPadding=(parseFloat(wrapStyle.paddingLeft)||0)+(parseFloat(wrapStyle.paddingRight)||0),availableWidth=Math.max(1,wrap.clientWidth-horizontalPadding);if(pdfFitMode)pdfScale=availableWidth/firstBase.width;pdfScale=Math.max(.25,Math.min(4,pdfScale));const frameWidth=firstBase.width*pdfScale;
     for(let pageNumber=1;pageNumber<=pdfDocument.numPages;pageNumber++){
       if(generation!==pdfRenderGeneration)return;const page=pageNumber===1?firstPage:await pdfDocument.getPage(pageNumber),base=page.getViewport({scale:1}),pageScale=frameWidth/base.width,viewport=page.getViewport({scale:pageScale}),pixelRatio=Math.min(window.devicePixelRatio||1,2),section=document.createElement('section'),canvas=document.createElement('canvas'),context=canvas.getContext('2d');
       section.className='pdf-page';section.dataset.page=pageNumber;section.setAttribute('aria-label',`PDF page ${pageNumber}`);section.style.width=`${viewport.width}px`;section.style.height=`${viewport.height}px`;canvas.width=Math.floor(viewport.width*pixelRatio);canvas.height=Math.floor(viewport.height*pixelRatio);canvas.style.width=`${viewport.width}px`;canvas.style.height=`${viewport.height}px`;section.append(canvas);pdfPages.append(section);
