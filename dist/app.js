@@ -43,7 +43,7 @@ installButton.addEventListener('click',async()=>{
   text.innerHTML=isIos?'<p>In Safari, tap <strong>Share</strong>, then choose <strong>Add to Home Screen</strong> and tap <strong>Add</strong>.</p>':'<p>Open the Chrome menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>';dialog.showModal();
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=15',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=16',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -185,9 +185,11 @@ async function renderPdfPages(){
 }
 function hidePdfPageIndicator(){clearTimeout(pdfPageIndicatorTimer);document.querySelector('#pdfPageIndicator').classList.remove('visible')}
 function showPdfPageIndicator(){const indicator=document.querySelector('#pdfPageIndicator');clearTimeout(pdfPageIndicatorTimer);indicator.classList.add('visible');pdfPageIndicatorTimer=setTimeout(hidePdfPageIndicator,1800)}
-function updatePdfPageUi(){document.querySelector('#pdfPage').textContent=pdfPageNumber;document.querySelector('#pdfZoomLabel').textContent=`${Math.round(pdfScale*100)}%`;showPdfPageIndicator()}
+function updatePdfPageUi(){document.querySelector('#pdfPage').textContent=pdfPageNumber;document.querySelector('#pdfZoomInput').value=Math.round(pdfScale*100);showPdfPageIndicator()}
 function scrollToPdfPage(pageNumber,smooth=true){const wrap=document.querySelector('#pdfCanvasWrap'),page=pdfPages.querySelector(`[data-page="${pageNumber}"]`);if(!page)return;pdfPageNumber=pageNumber;updatePdfPageUi();wrap.scrollTo({top:page.offsetTop-pdfPages.offsetTop-16,behavior:smooth?'smooth':'auto'})}
 document.querySelector('#pdfZoomOut').addEventListener('click',()=>{pdfFitMode=false;pdfScale-=.2;renderPdfPages()});document.querySelector('#pdfZoomIn').addEventListener('click',()=>{pdfFitMode=false;pdfScale+=.2;renderPdfPages()});
+function applyPdfZoomInput(){const input=document.querySelector('#pdfZoomInput'),value=Number(input.value);if(!Number.isFinite(value)){input.value=Math.round(pdfScale*100);return}pdfFitMode=false;pdfScale=Math.max(25,Math.min(400,value))/100;input.value=Math.round(pdfScale*100);renderPdfPages()}
+document.querySelector('#pdfZoomInput').addEventListener('change',applyPdfZoomInput);document.querySelector('#pdfZoomInput').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();event.currentTarget.blur()}});
 document.querySelector('#pdfFit').addEventListener('click',()=>{pdfFitMode=true;renderPdfPages()});
 document.querySelector('#pdfFullscreen').addEventListener('click',async()=>{try{if(pdfViewer.requestFullscreen)await pdfViewer.requestFullscreen({navigationUI:'hide'});else await pdfViewer.webkitRequestFullscreen?.()}catch(error){console.error(error)}});
 function hidePdfFullscreenExit(){clearTimeout(pdfFullscreenTimer);document.querySelector('#pdfFullscreenExit').classList.remove('visible')}

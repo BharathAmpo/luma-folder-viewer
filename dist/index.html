@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=15">
+  <link rel="stylesheet" href="styles.css?v=16">
 </head>
 <body>
   <div class="app-shell">
@@ -100,9 +100,9 @@
           <div class="pdf-brand"><b>L</b><span><strong>Document viewer</strong><small id="pdfDocName"></small></span></div>
           <div class="pdf-controls">
             <button id="pdfZoomOut" type="button" aria-label="Zoom out">−</button>
-            <span id="pdfZoomLabel">100%</span>
+            <label class="pdf-zoom-field"><input id="pdfZoomInput" type="number" min="25" max="400" step="1" value="100" inputmode="decimal" aria-label="PDF zoom percentage"><span>%</span></label>
             <button id="pdfZoomIn" type="button" aria-label="Zoom in">+</button>
-            <button id="pdfFit" type="button">Fit page</button>
+            <button id="pdfFit" type="button" aria-label="Fit page" title="Fit page">Fit</button>
             <button id="pdfFullscreen" type="button" aria-label="Open PDF full screen" title="Full screen">⛶</button>
             <button class="pdf-download" id="pdfDownload" type="button">Download</button>
           </div>
@@ -126,7 +126,7 @@
     <h2>Install Luma</h2>
     <div id="installInstructions"></div>
   </dialog>
-  <script src="vendor/pdf.min.js?v=15"></script>
-  <script src="app.js?v=15"></script>
+  <script src="vendor/pdf.min.js?v=16"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>
