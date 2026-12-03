@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=14">
+  <link rel="stylesheet" href="styles.css?v=15">
 </head>
 <body>
   <div class="app-shell">
@@ -99,10 +99,6 @@
         <div class="pdf-toolbar">
           <div class="pdf-brand"><b>L</b><span><strong>Document viewer</strong><small id="pdfDocName"></small></span></div>
           <div class="pdf-controls">
-            <button id="pdfPrev" type="button" aria-label="Previous PDF page">‹</button>
-            <label><input id="pdfPage" type="number" min="1" value="1" aria-label="PDF page number"><span id="pdfPageCount">/ 1</span></label>
-            <button id="pdfNext" type="button" aria-label="Next PDF page">›</button>
-            <span class="pdf-divider"></span>
             <button id="pdfZoomOut" type="button" aria-label="Zoom out">−</button>
             <span id="pdfZoomLabel">100%</span>
             <button id="pdfZoomIn" type="button" aria-label="Zoom in">+</button>
@@ -112,6 +108,7 @@
           </div>
         </div>
         <div class="pdf-canvas-wrap" id="pdfCanvasWrap"><div class="pdf-pages" id="pdfPages"></div><div class="pdf-loading" id="pdfLoading">Rendering PDF…</div></div>
+        <div class="pdf-page-indicator" id="pdfPageIndicator" role="status" aria-live="polite"><span id="pdfPage">1</span><span id="pdfPageCount">/ 1</span></div>
         <div class="pdf-fullscreen-hotspot" id="pdfFullscreenHotspot" aria-label="Show full screen exit control"></div>
         <button class="pdf-fullscreen-exit" id="pdfFullscreenExit" type="button">Exit full screen</button>
         <div class="pdf-file-hotspot prev" id="pdfFilePrevHotspot" aria-hidden="true"></div>
@@ -129,7 +126,7 @@
     <h2>Install Luma</h2>
     <div id="installInstructions"></div>
   </dialog>
-  <script src="vendor/pdf.min.js?v=14"></script>
-  <script src="app.js?v=14"></script>
+  <script src="vendor/pdf.min.js?v=15"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>

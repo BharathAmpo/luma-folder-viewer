@@ -9,7 +9,7 @@ const pdfViewer=document.querySelector('#pdfViewer');
 const pdfPages=document.querySelector('#pdfPages');
 let pdfjsPromise,pdfDocument=null,pdfPageNumber=1,pdfScale=1,pdfFitMode=true,pdfRenderGeneration=0;
 const pdfRenderTasks=new Set();
-let mediaNameTimer=null,pdfFullscreenTimer=null,pdfFileNavTimer=null;
+let mediaNameTimer=null,pdfFullscreenTimer=null,pdfFileNavTimer=null,pdfPageIndicatorTimer=null;
 let images=[],filtered=[],visible=[],selectedFolder='__all',rendered=0,currentIndex=0,viewMode='grid',imageViewIndex=0;
 let selectedTypes=new Set(['image','pdf']);
 const BATCH=36,urls=new Set();
@@ -43,7 +43,7 @@ installButton.addEventListener('click',async()=>{
   text.innerHTML=isIos?'<p>In Safari, tap <strong>Share</strong>, then choose <strong>Add to Home Screen</strong> and tap <strong>Add</strong>.</p>':'<p>Open the Chrome menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>';dialog.showModal();
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=14',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=15',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -160,7 +160,7 @@ async function updateLightbox(){
 function showMediaName(){const item=visible[currentIndex],overlay=document.querySelector('#mediaNameOverlay');if(!item)return;clearTimeout(mediaNameTimer);overlay.textContent=item.name;overlay.classList.add('visible');mediaNameTimer=setTimeout(hideMediaName,2800)}
 function hideMediaName(){clearTimeout(mediaNameTimer);document.querySelector('#mediaNameOverlay').classList.remove('visible')}
 document.querySelector('#lightboxImage').addEventListener('click',showMediaName);
-document.querySelector('#pdfCanvasWrap').addEventListener('click',event=>{if(!event.target.closest('button,input,a'))showMediaName()});
+document.querySelector('#pdfCanvasWrap').addEventListener('click',event=>{if(!event.target.closest('button,input,a')){showMediaName();showPdfPageIndicator()}});
 
 async function getPdfJs(){
   if(!pdfjsPromise)pdfjsPromise=Promise.resolve().then(()=>{const lib=window.pdfjsLib;if(!lib)throw new Error('PDF.js failed to load');lib.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.js',location.href).href;return lib});
@@ -183,11 +183,10 @@ async function renderPdfPages(){
     updatePdfPageUi();if(currentPage>1)scrollToPdfPage(currentPage,false);loading.hidden=true;
   }catch(error){if(error?.name!=='RenderingCancelledException')console.error(error)}
 }
-function updatePdfPageUi(){document.querySelector('#pdfPage').value=pdfPageNumber;document.querySelector('#pdfZoomLabel').textContent=`${Math.round(pdfScale*100)}%`;document.querySelector('#pdfPrev').disabled=pdfPageNumber===1;document.querySelector('#pdfNext').disabled=pdfPageNumber===pdfDocument?.numPages}
+function hidePdfPageIndicator(){clearTimeout(pdfPageIndicatorTimer);document.querySelector('#pdfPageIndicator').classList.remove('visible')}
+function showPdfPageIndicator(){const indicator=document.querySelector('#pdfPageIndicator');clearTimeout(pdfPageIndicatorTimer);indicator.classList.add('visible');pdfPageIndicatorTimer=setTimeout(hidePdfPageIndicator,1800)}
+function updatePdfPageUi(){document.querySelector('#pdfPage').textContent=pdfPageNumber;document.querySelector('#pdfZoomLabel').textContent=`${Math.round(pdfScale*100)}%`;showPdfPageIndicator()}
 function scrollToPdfPage(pageNumber,smooth=true){const wrap=document.querySelector('#pdfCanvasWrap'),page=pdfPages.querySelector(`[data-page="${pageNumber}"]`);if(!page)return;pdfPageNumber=pageNumber;updatePdfPageUi();wrap.scrollTo({top:page.offsetTop-pdfPages.offsetTop-16,behavior:smooth?'smooth':'auto'})}
-function changePdfPage(step){if(!pdfDocument)return;scrollToPdfPage(Math.max(1,Math.min(pdfDocument.numPages,pdfPageNumber+step)))}
-document.querySelector('#pdfPrev').addEventListener('click',()=>changePdfPage(-1));document.querySelector('#pdfNext').addEventListener('click',()=>changePdfPage(1));
-document.querySelector('#pdfPage').addEventListener('change',e=>{if(!pdfDocument)return;scrollToPdfPage(Math.max(1,Math.min(pdfDocument.numPages,Number(e.target.value)||1)))});
 document.querySelector('#pdfZoomOut').addEventListener('click',()=>{pdfFitMode=false;pdfScale-=.2;renderPdfPages()});document.querySelector('#pdfZoomIn').addEventListener('click',()=>{pdfFitMode=false;pdfScale+=.2;renderPdfPages()});
 document.querySelector('#pdfFit').addEventListener('click',()=>{pdfFitMode=true;renderPdfPages()});
 document.querySelector('#pdfFullscreen').addEventListener('click',async()=>{try{if(pdfViewer.requestFullscreen)await pdfViewer.requestFullscreen({navigationUI:'hide'});else await pdfViewer.webkitRequestFullscreen?.()}catch(error){console.error(error)}});
@@ -202,11 +201,11 @@ document.querySelector('#pdfFilePrev').addEventListener('click',event=>{event.st
 function handlePdfFullscreenChange(){hidePdfFullscreenExit();hidePdfFileNav();if(pdfDocument&&pdfFitMode)setTimeout(renderPdfPages,50)}
 document.addEventListener('fullscreenchange',handlePdfFullscreenChange);document.addEventListener('webkitfullscreenchange',handlePdfFullscreenChange);
 document.querySelector('#pdfDownload').addEventListener('click',()=>{const item=visible[currentIndex];if(item?.type!=='pdf')return;const link=document.createElement('a');link.href=item.url;link.download=item.name;link.click()});
-let pdfScrollFrame=0;document.querySelector('#pdfCanvasWrap').addEventListener('scroll',event=>{cancelAnimationFrame(pdfScrollFrame);pdfScrollFrame=requestAnimationFrame(()=>{if(!pdfDocument)return;const wrap=event.currentTarget,center=wrap.scrollTop+wrap.clientHeight/2;let closest=pdfPageNumber,distance=Infinity;pdfPages.querySelectorAll('.pdf-page').forEach(page=>{const pageCenter=page.offsetTop-pdfPages.offsetTop+page.offsetHeight/2,gap=Math.abs(pageCenter-center);if(gap<distance){distance=gap;closest=Number(page.dataset.page)}});if(closest!==pdfPageNumber){pdfPageNumber=closest;updatePdfPageUi()}})});
+let pdfScrollFrame=0;document.querySelector('#pdfCanvasWrap').addEventListener('scroll',event=>{showPdfPageIndicator();cancelAnimationFrame(pdfScrollFrame);pdfScrollFrame=requestAnimationFrame(()=>{if(!pdfDocument)return;const wrap=event.currentTarget,center=wrap.scrollTop+wrap.clientHeight/2;let closest=pdfPageNumber,distance=Infinity;pdfPages.querySelectorAll('.pdf-page').forEach(page=>{const pageCenter=page.offsetTop-pdfPages.offsetTop+page.offsetHeight/2,gap=Math.abs(pageCenter-center);if(gap<distance){distance=gap;closest=Number(page.dataset.page)}});if(closest!==pdfPageNumber){pdfPageNumber=closest;updatePdfPageUi()}})});
 window.addEventListener('resize',()=>{if(lightbox.open&&pdfDocument&&pdfFitMode)renderPdfPages()});
 function move(direction){currentIndex=(currentIndex+direction+visible.length)%visible.length;updateLightbox()}
 document.querySelector('#prevButton').addEventListener('click',()=>move(-1));document.querySelector('#nextButton').addEventListener('click',()=>move(1));
-document.querySelector('#closeLightbox').addEventListener('click',()=>lightbox.close());lightbox.addEventListener('close',()=>{hideMediaName();document.body.style.overflow='';cancelPdfRenders();if(pdfDocument){pdfDocument.destroy();pdfDocument=null}});
+document.querySelector('#closeLightbox').addEventListener('click',()=>lightbox.close());lightbox.addEventListener('close',()=>{hideMediaName();hidePdfPageIndicator();document.body.style.overflow='';cancelPdfRenders();if(pdfDocument){pdfDocument.destroy();pdfDocument=null}});
 document.addEventListener('keydown',e=>{if(!lightbox.open)return;if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)});
 document.querySelector('.segmented').addEventListener('click',e=>{const b=e.target.closest('[data-size]');if(!b)return;document.querySelectorAll('[data-size]').forEach(x=>x.classList.toggle('active',x===b));galleryGrid.className=`gallery-grid size-${b.dataset.size}`});
 document.querySelector('.view-switch').addEventListener('click',e=>{const button=e.target.closest('[data-view]');if(button)setViewMode(button.dataset.view)});
