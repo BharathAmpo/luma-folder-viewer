@@ -218,7 +218,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=47',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=48',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -1016,5 +1016,15 @@ document.querySelector('#resetPreferences').onclick = () => {
     if (preferences.has(key) || /^luma(?:Sort|Layout|Setting):/.test(key)) localStorage.removeItem(key);
   }
   location.reload();
+};
+document.querySelector('#mobileRefresh').onclick = () => {
+  document.querySelector('#librarySettings').close();
+  if (images.length) {
+    buildFolders();
+    folderList.querySelectorAll('[data-folder]').forEach(button => {
+      button.classList.toggle('active', button.dataset.folder === selectedFolder);
+    });
+    applyFilter();
+  }
 };
 restoreSavedFolder();

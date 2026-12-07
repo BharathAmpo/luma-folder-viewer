@@ -109,6 +109,7 @@
 .settings-group p { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
 .settings-group p:empty { display: none; }
 .settings-group #themeButton { border: 1px solid var(--line); }
+#mobileRefresh { display: none; }
 .soft-image-backdrop #lightbox.viewing-image { background: #211f32; }
 .library-options .settings-actions button { border: 1px solid var(--line); }
 .library-options .settings-actions button[aria-pressed="true"] { background: var(--sidebar); }
@@ -271,6 +272,7 @@
 .mini-player progress { position: absolute; inset: auto 0 0; width: 100%; height: 3px; accent-color: var(--secondary); }
 .has-mini-player .app-shell { margin-bottom: calc(114px + env(safe-area-inset-bottom)); }
 @media (max-width: 760px) {
+  #mobileRefresh { display: inline-block; }
   .gallery-head {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
