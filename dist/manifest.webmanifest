@@ -1,10 +1,10 @@
 {
   "name": "Luma Folder Viewer",
   "short_name": "Luma",
-  "id": "./",
+  "id": "/luma-folder-viewer/",
   "description": "Private, on-device folder and file viewer.",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/luma-folder-viewer/?source=pwa",
+  "scope": "/luma-folder-viewer/",
   "display": "standalone",
   "background_color": "#f7f7f4",
   "theme_color": "#171914",
