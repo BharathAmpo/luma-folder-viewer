@@ -12,8 +12,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=41">
-  <link rel="stylesheet" href="library.css?v=41">
+  <link rel="stylesheet" href="styles.css?v=42">
+  <link rel="stylesheet" href="library.css?v=42">
 </head>
 <body>
   <div class="app-shell">
@@ -143,10 +143,11 @@
     <fieldset class="settings-group">
       <legend>Library</legend>
       <div class="settings-actions">
-        <button id="headerUpload" type="button">Choose folder</button>
+        <button id="headerUpload" type="button">Add folder</button>
         <button id="clearPreviewCacheAction" type="button">Clear Cache</button>
       </div>
       <button id="themeButton" type="button" aria-pressed="true">Dark theme</button>
+      <button id="restoreMoreFolders" type="button" hidden>Reconnect saved folder</button>
       <p id="cacheStatus" role="status"></p>
       <p id="offlineStatus" role="status"></p>
     </fieldset>
@@ -272,7 +273,7 @@
     <h2>Install Luma</h2>
     <div id="installInstructions"></div>
   </dialog>
-  <script src="vendor/pdf.min.js?v=41"></script>
-  <script src="app.js?v=41"></script>
+  <script src="vendor/pdf.min.js?v=42"></script>
+  <script src="app.js?v=42"></script>
 </body>
 </html>
