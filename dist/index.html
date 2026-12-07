@@ -12,8 +12,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=34">
-  <link rel="stylesheet" href="library.css?v=34">
+  <link rel="stylesheet" href="styles.css?v=35">
+  <link rel="stylesheet" href="library.css?v=35">
 </head>
 <body>
   <div class="app-shell">
@@ -58,9 +58,15 @@
 
       <section class="gallery-view" id="galleryView" hidden>
         <div class="gallery-head">
-          <div><p class="eyebrow" id="galleryEyebrow">Library</p><h1 id="galleryTitle">All files</h1><p id="galleryMeta"></p></div>
+          <div class="gallery-heading">
+            <p class="eyebrow" id="galleryEyebrow">Library</p>
+            <div class="gallery-title-row">
+              <h1 id="galleryTitle">All files</h1>
+              <button class="icon-button" id="viewOptionsButton" type="button" aria-label="View options" aria-haspopup="dialog">View</button>
+            </div>
+            <p id="galleryMeta"></p>
+          </div>
           <div class="control-stack">
-            <button class="icon-button" id="viewOptionsButton" type="button">View options</button>
             <dialog class="library-options" id="viewOptions">
               <form method="dialog"><button type="submit">Done</button></form>
               <h2>View options</h2>
@@ -244,7 +250,7 @@
     <h2>Install Luma</h2>
     <div id="installInstructions"></div>
   </dialog>
-  <script src="vendor/pdf.min.js?v=34"></script>
-  <script src="app.js?v=34"></script>
+  <script src="vendor/pdf.min.js?v=35"></script>
+  <script src="app.js?v=35"></script>
 </body>
 </html>

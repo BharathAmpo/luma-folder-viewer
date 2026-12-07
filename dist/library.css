@@ -67,7 +67,10 @@
   font-weight: 750;
 }
 .app-shell { margin-bottom: calc(58px + env(safe-area-inset-bottom)); }
-.gallery-head #viewOptionsButton { width: auto; padding-inline: 12px; }
+.gallery-heading { flex: 1; min-width: 0; width: 100%; }
+.gallery-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gallery-title-row h1 { min-width: 0; overflow-wrap: anywhere; }
+.gallery-head #viewOptionsButton { flex: none; width: auto; min-height: 44px; padding-inline: 12px; font-size: 14px; }
 .library-options {
   width: min(480px, calc(100% - 24px));
   max-height: 85dvh;
