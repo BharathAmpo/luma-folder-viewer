@@ -136,7 +136,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=35',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=36',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -212,8 +212,6 @@ function buildFolders(){
 document.querySelector('.sidebar').addEventListener('click',e=>{const button=e.target.closest('[data-folder]');if(button)selectFolder(button.dataset.folder)});
 function selectFolder(folder){
   selectedFolder=folder;localStorage.setItem('lumaFolder',folder);document.querySelectorAll('[data-folder]').forEach(b=>b.classList.toggle('active',b.dataset.folder===folder));if(structureMode==='browse')browsePath=folder==='__all'||folder===images[0]?.root?'':folder.replaceAll(' / ','/');
-  const label=folder==='__all'?'All files':folder;
-  document.querySelector('#galleryTitle').textContent=label;
   document.querySelector('#galleryEyebrow').textContent=folder==='__all'?(images[0]?.root||'Library'):'Folder';
   document.querySelector('#searchInput').value='';configureTypeFilter();applyFilter();
 }
@@ -225,6 +223,9 @@ function configureTypeFilter(){
 }
 document.querySelector('#typeFilter').addEventListener('click',event=>{const button=event.target.closest('[data-type-filter]');if(!button)return;const type=button.dataset.typeFilter;if(selectedTypes.has(type)){if(selectedTypes.size===1)return;selectedTypes.delete(type)}else selectedTypes.add(type);button.classList.toggle('active',selectedTypes.has(type));button.setAttribute('aria-pressed',String(selectedTypes.has(type)));applyFilter()});
 function applyFilter(){
+  const sectionTitles = {image: 'Images', video: 'Videos', audio: 'Music', files: 'Files'};
+  const folderTitle = structureMode === 'browse' ? browsePath.split('/').pop() : selectedFolder === '__all' ? '' : selectedFolder;
+  document.querySelector('#galleryTitle').textContent = sectionTitles[librarySection] || folderTitle || 'All files';
   const q=document.querySelector('#searchInput').value.trim().toLowerCase();
   const inScope=img=>structureMode==='browse'?(q?(img.relativeFolder===browsePath||img.relativeFolder.startsWith(`${browsePath}/`)||!browsePath):img.relativeFolder===browsePath):(selectedFolder==='__all'||img.folder===selectedFolder);
   filtered=images.filter(img=>inScope(img)&&matchesLibrarySection(img)&&selectedTypes.has(img.type)&&(!q||img.name.toLowerCase().includes(q)||img.path.toLowerCase().includes(q)));
@@ -247,7 +248,7 @@ function renderFolderBrowser(){
   children.forEach(([path,count])=>{const button=document.createElement('button');button.className='folder-tile';button.type='button';button.dataset.openFolder=path;button.innerHTML=`<span class="folder-shape" aria-hidden="true"></span><strong>${escapeHtml(path.split('/').pop())}</strong><small>${count} file${count===1?'':'s'}</small>`;fragment.append(button)});
   visible.forEach((item,index)=>fragment.append(createTile(item,index)));galleryGrid.append(fragment);sentinel.hidden=true;updateFolderTrail();
 }
-function updateFolderTrail(){const trail=document.querySelector('#folderTrail');trail.hidden=structureMode!=='browse';document.querySelector('#folderUp').disabled=!browsePath;document.querySelector('#folderPath').textContent=browsePath?`${images[0]?.root||'Selected folder'} / ${browsePath}`:(images[0]?.root||'Selected folder');document.querySelector('#galleryTitle').textContent=browsePath?browsePath.split('/').pop():'All folders'}
+function updateFolderTrail(){const trail=document.querySelector('#folderTrail');trail.hidden=structureMode!=='browse';document.querySelector('#folderUp').disabled=!browsePath;document.querySelector('#folderPath').textContent=browsePath?`${images[0]?.root||'Selected folder'} / ${browsePath}`:(images[0]?.root||'Selected folder')}
 
 function renderMore(){
   if(viewMode!=='grid')return;
@@ -290,7 +291,7 @@ function setViewMode(mode,rerender=true){
 }
 function setGridSize(size){gridSize=size;localStorage.setItem('lumaGridSize',size);document.querySelectorAll('[data-size]').forEach(button=>button.classList.toggle('active',button.dataset.size===size));if(viewMode==='grid')galleryGrid.className=`gallery-grid size-${size}${structureMode==='browse'?' folder-browser':''}`}
 function setStructureMode(mode,rerender=true){
-  structureMode=mode;localStorage.setItem('lumaStructure',mode);document.querySelectorAll('[data-structure]').forEach(button=>button.classList.toggle('active',button.dataset.structure===mode));document.querySelector('.view-switch').hidden=mode==='browse';document.querySelector('.segmented').hidden=mode==='browse'||viewMode!=='grid';document.querySelector('#folderTrail').hidden=mode!=='browse';if(mode==='browse'){viewMode='grid';browsePath='';selectedFolder='__all';document.querySelectorAll('[data-folder]').forEach(button=>button.classList.toggle('active',button.dataset.folder==='__all'))}else{document.querySelector('#galleryTitle').textContent=selectedFolder==='__all'?'All files':selectedFolder;document.querySelector('#galleryEyebrow').textContent=selectedFolder==='__all'?(images[0]?.root||'Library'):'Folder'}if(rerender){configureTypeFilter();applyFilter()}
+  structureMode=mode;localStorage.setItem('lumaStructure',mode);document.querySelectorAll('[data-structure]').forEach(button=>button.classList.toggle('active',button.dataset.structure===mode));document.querySelector('.view-switch').hidden=mode==='browse';document.querySelector('.segmented').hidden=mode==='browse'||viewMode!=='grid';document.querySelector('#folderTrail').hidden=mode!=='browse';if(mode==='browse'){viewMode='grid';browsePath='';selectedFolder='__all';document.querySelectorAll('[data-folder]').forEach(button=>button.classList.toggle('active',button.dataset.folder==='__all'))}else{document.querySelector('#galleryEyebrow').textContent=selectedFolder==='__all'?(images[0]?.root||'Library'):'Folder'}if(rerender){configureTypeFilter();applyFilter()}
 }
 new IntersectionObserver(entries=>{if(entries[0].isIntersecting)renderMore()},{rootMargin:'800px'}).observe(sentinel);
 galleryGrid.addEventListener('click',e=>{
