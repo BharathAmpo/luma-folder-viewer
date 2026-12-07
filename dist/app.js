@@ -218,7 +218,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=48',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=49',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -478,6 +478,7 @@ async function updateLightbox(item=visible[currentIndex]){
   if(item.type!=='audio'){audioPlayer.hidden=true}
   const video=document.querySelector('#localVideo');
   video.hidden=item.type!=='video';
+  document.querySelector('#videoPlayer').hidden = video.hidden;
   lightbox.classList.toggle('viewing-video', !video.hidden);
   lightbox.classList.toggle('viewing-image', item.type === 'image');
   document.querySelector('#videoControls').hidden = video.hidden;
@@ -632,7 +633,15 @@ window.addEventListener('resize',()=>{if(lightbox.open&&pdfDocument&&pdfFitMode)
 function move(direction){currentIndex=(currentIndex+direction+visible.length)%visible.length;updateLightbox()}
 document.querySelector('#prevButton').addEventListener('click',()=>move(-1));document.querySelector('#nextButton').addEventListener('click',()=>move(1));
 document.querySelector('#closeLightbox').addEventListener('click',()=>lightbox.close());lightbox.addEventListener('close',()=>{hideMediaName();hidePdfPageIndicator();document.body.style.overflow='';cancelPdfRenders();if(pdfDocument){pdfDocument.destroy();pdfDocument=null}});
-document.addEventListener('keydown',e=>{if(!lightbox.open)return;if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)});
+document.addEventListener('keydown', event => {
+  if (!lightbox.open || event.target.closest('input, select, textarea')) return;
+  const direction = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+  if (!direction) return;
+  if (lightbox.classList.contains('viewing-video')) {
+    event.preventDefault();
+    skipVideo(direction * 10);
+  } else move(direction);
+});
 document.querySelector('.segmented').addEventListener('click', event => {
   const button = event.target.closest('[data-size]');
   if (!button) return;
@@ -897,11 +906,15 @@ function clearVideoCaptions() {
 function openLocalVideo(item) {
   videoControls.before(localVideo);
   videoDock.hidden = true;
+  localVideo.controls = false;
+  document.querySelector('#videoTitle').textContent = item.name;
   if (activeVideo === item && localVideo.getAttribute('src')) return;
   activeVideo = item;
   lastSavedSecond = -1;
   clearVideoCaptions();
   videoStatus.textContent = '';
+  videoSeek.value = 0;
+  document.querySelector('#videoTime').textContent = '0:00';
   localVideo.controls = false;
   localVideo.src = item.url;
   videoSpeed.value = defaultVideoSpeed.value || '1';
@@ -909,6 +922,7 @@ function openLocalVideo(item) {
 }
 
 localVideo.addEventListener('loadedmetadata', () => {
+  document.querySelector('#videoTime').textContent = `${formatTime(localVideo.currentTime)} / ${formatTime(localVideo.duration)}`;
   if (!activeVideo || !rememberVideo.checked) return;
   const time = Number(localStorage.getItem(videoResumeKey()));
   if (time > 0 && time < localVideo.duration - 2) localVideo.currentTime = time;
@@ -945,14 +959,34 @@ videoPlay.onclick = () => {
 videoSeek.oninput = () => {
   if (Number.isFinite(localVideo.duration)) localVideo.currentTime = Number(videoSeek.value) / 1000 * localVideo.duration;
 };
+function skipVideo(seconds) {
+  if (Number.isFinite(localVideo.duration)) {
+    localVideo.currentTime = Math.max(0, Math.min(localVideo.duration, localVideo.currentTime + seconds));
+  }
+}
+localVideo.addEventListener('click', () => { if (!localVideo.controls) videoPlay.click(); });
+document.querySelector('#videoBack').onclick = () => skipVideo(-10);
+document.querySelector('#videoForward').onclick = () => skipVideo(10);
+document.querySelector('#videoMute').onclick = () => { localVideo.muted = !localVideo.muted; };
+localVideo.addEventListener('volumechange', () => {
+  const button = document.querySelector('#videoMute');
+  button.textContent = localVideo.muted ? 'Unmute' : 'Mute';
+  button.setAttribute('aria-pressed', String(localVideo.muted));
+});
 videoSpeed.onchange = () => { localVideo.playbackRate = Number(videoSpeed.value); };
 document.querySelector('#videoFullscreen').onclick = async () => {
   try {
-    if (localVideo.requestFullscreen) await localVideo.requestFullscreen();
+    const player = document.querySelector('#videoPlayer');
+    if (document.fullscreenElement === player) await document.exitFullscreen();
+    else if (player.requestFullscreen) await player.requestFullscreen();
     else if (localVideo.webkitEnterFullscreen) localVideo.webkitEnterFullscreen();
     else throw new Error();
   } catch { videoStatus.textContent = 'Fullscreen is unavailable on this device.'; }
 };
+document.addEventListener('fullscreenchange', () => {
+  document.querySelector('#videoFullscreen').textContent =
+    document.fullscreenElement?.id === 'videoPlayer' ? 'Exit fullscreen' : 'Fullscreen';
+});
 document.querySelector('#videoCaptions').onclick = () => document.querySelector('#videoCaptionFile').click();
 document.querySelector('#videoCaptionFile').onchange = event => {
   const file = event.target.files[0];

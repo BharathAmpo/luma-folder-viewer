@@ -12,8 +12,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=48">
-  <link rel="stylesheet" href="library.css?v=48">
+  <link rel="stylesheet" href="styles.css?v=49">
+  <link rel="stylesheet" href="library.css?v=49">
 </head>
 <body>
   <div class="app-shell">
@@ -196,18 +196,28 @@
     <figure>
       <div class="media-name-overlay" id="mediaNameOverlay" role="status" aria-live="polite"></div>
       <img id="lightboxImage" alt="">
-      <video class="local-video" id="localVideo" controls playsinline hidden></video>
+      <section class="video-player" id="videoPlayer" aria-labelledby="videoTitle" hidden>
+      <video class="local-video" id="localVideo" playsinline hidden></video>
       <div id="videoControls" class="video-controls" hidden>
-        <button id="videoPlay" type="button">Play</button>
+        <strong id="videoTitle"></strong>
+        <div class="video-timeline">
         <input id="videoSeek" type="range" min="0" max="1000" value="0" aria-label="Video position">
         <output id="videoTime">0:00</output>
+        </div>
+        <div class="video-toolbar">
+        <button id="videoPlay" type="button">Play</button>
+        <button id="videoBack" type="button" aria-label="Back 10 seconds">−10s</button>
+        <button id="videoForward" type="button" aria-label="Forward 10 seconds">+10s</button>
+        <button id="videoMute" type="button" aria-pressed="false">Mute</button>
         <label>Speed <select id="videoSpeed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
         <button id="videoCaptions" type="button">Subtitles</button>
         <button id="videoFullscreen" type="button">Fullscreen</button>
         <button id="videoPopup" type="button">Pop out</button>
+        </div>
         <input id="videoCaptionFile" type="file" accept=".vtt,text/vtt" hidden>
         <span id="videoStatus" role="status"></span>
       </div>
+      </section>
       <section id="videoDock" class="video-dock" hidden aria-label="Floating video player">
         <button id="videoExpand" type="button">Expand</button>
         <button id="videoStop" type="button">Close</button>
@@ -286,7 +296,7 @@
     <h2>Install Luma</h2>
     <div id="installInstructions"></div>
   </dialog>
-  <script src="vendor/pdf.min.js?v=48"></script>
-  <script src="app.js?v=48"></script>
+  <script src="vendor/pdf.min.js?v=49"></script>
+  <script src="app.js?v=49"></script>
 </body>
 </html>
