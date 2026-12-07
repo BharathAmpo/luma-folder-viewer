@@ -11,7 +11,7 @@ let pdfjsPromise,pdfDocument=null,pdfPageNumber=1,pdfScale=1,pdfFitMode=true,pdf
 const pdfRenderTasks=new Set();
 let mediaNameTimer=null,pdfFullscreenTimer=null,pdfFileNavTimer=null,pdfPageIndicatorTimer=null;
 let images=[],filtered=[],visible=[],selectedFolder='__all',rendered=0,currentIndex=0,viewMode='grid',imageViewIndex=0;
-let selectedTypes=new Set(['image','pdf']);
+let selectedTypes=new Set(['image','pdf','other']);
 const BATCH=36,urls=new Set();
 let deferredInstallPrompt=null;
 
@@ -43,7 +43,7 @@ installButton.addEventListener('click',async()=>{
   text.innerHTML=isIos?'<p>In Safari, tap <strong>Share</strong>, then choose <strong>Add to Home Screen</strong> and tap <strong>Add</strong>.</p>':'<p>Open the Chrome menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>';dialog.showModal();
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=19',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -55,15 +55,16 @@ libraryToggle.addEventListener('click',()=>{
 
 function loadFiles(files,restore=false){
   urls.forEach(URL.revokeObjectURL);urls.clear();
-  images=files.map(entry=>entry?.file?entry:{file:entry,path:entry.webkitRelativePath||entry.name}).filter(entry=>entry.file.type.startsWith('image/')||entry.file.type==='application/pdf'||entry.file.name.toLowerCase().endsWith('.pdf')).map((entry,index)=>{
+  images=files.map(entry=>entry?.file?entry:{file:entry,path:entry.webkitRelativePath||entry.name}).map((entry,index)=>{
     const file=entry.file,path=entry.path,parts=path.split('/');
-    const root=parts.length>1?parts[0]:'Selected images';
+    const root=parts.length>1?parts[0]:'Selected files';
     const folder=parts.length>2?parts.slice(1,-1).join(' / '):root;
     const url=URL.createObjectURL(file);urls.add(url);
-    return{file,url,index,name:file.name,path,folder,root,size:file.size,type:(file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf'))?'pdf':'image'};
+    const type=(file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf'))?'pdf':file.type.startsWith('image/')?'image':'other';
+    return{file,url,index,name:file.name,path,folder,root,size:file.size,type};
   });
   images.sort((a,b)=>a.path.localeCompare(b.path,undefined,{numeric:true,sensitivity:'base'}));
-  if(!images.length){alert('That folder does not contain any supported image or PDF files.');return}
+  if(!images.length){alert('That folder does not contain any files.');return}
   emptyState.hidden=true;galleryView.hidden=false;buildFolders();
   const rememberedFolder=restore?localStorage.getItem('lumaFolder'):null,rememberedView=restore?localStorage.getItem('lumaView'):null;
   selectedFolder=rememberedFolder==='__all'||images.some(item=>item.folder===rememberedFolder)?rememberedFolder:'__all';setViewMode(['image','folder','grid'].includes(rememberedView)?rememberedView:'grid',false);selectFolder(selectedFolder);
@@ -83,7 +84,7 @@ function buildFolders(){
 document.querySelector('.sidebar').addEventListener('click',e=>{const button=e.target.closest('[data-folder]');if(button)selectFolder(button.dataset.folder)});
 function selectFolder(folder){
   selectedFolder=folder;localStorage.setItem('lumaFolder',folder);document.querySelectorAll('[data-folder]').forEach(b=>b.classList.toggle('active',b.dataset.folder===folder));
-  const label=folder==='__all'?'All images':folder;
+  const label=folder==='__all'?'All files':folder;
   document.querySelector('#galleryTitle').textContent=label;
   document.querySelector('#galleryEyebrow').textContent=folder==='__all'?(images[0]?.root||'Library'):'Folder';
   document.querySelector('#searchInput').value='';configureTypeFilter();applyFilter();
@@ -115,7 +116,7 @@ function renderMore(){
 
 function createTile(img,index){
   const button=document.createElement('button');button.className='tile';button.type='button';button.dataset.index=index;button.setAttribute('aria-label',`Open ${img.name}`);
-  if(img.type==='pdf'){button.classList.add('pdf-tile');const preview=document.createElement('span');preview.className='pdf-preview';preview.innerHTML='<b>PDF</b><span>Document</span>';button.append(preview)}else{const pic=document.createElement('img');pic.src=img.url;pic.alt=img.name;pic.loading='lazy';pic.decoding='async';button.append(pic)}
+  if(img.type==='pdf'){button.classList.add('pdf-tile');const preview=document.createElement('span');preview.className='pdf-preview';preview.innerHTML='<b>PDF</b><span>Document</span>';button.append(preview)}else if(img.type==='image'){const pic=document.createElement('img');pic.src=img.url;pic.alt=img.name;pic.loading='lazy';pic.decoding='async';button.append(pic)}else{button.classList.add('file-tile');const preview=document.createElement('span');preview.className='file-preview';const badge=document.createElement('b');badge.textContent=getFileExtension(img.name);const kind=document.createElement('span');kind.textContent=getFileKind(img.file);preview.append(badge,kind);button.append(preview)}
   const info=document.createElement('span');info.className='tile-info';info.textContent=img.name;button.append(info);return button;
 }
 
@@ -125,7 +126,7 @@ function renderFolderView(){
   const fragment=document.createDocumentFragment();
   groups.forEach((items,name)=>{
     const section=document.createElement('section');section.className='folder-section';
-    const heading=document.createElement('div');heading.className='folder-section-head';heading.innerHTML=`<h2>${escapeHtml(name)}</h2><span>${items.length} image${items.length===1?'':'s'}</span>`;
+    const heading=document.createElement('div');heading.className='folder-section-head';heading.innerHTML=`<h2>${escapeHtml(name)}</h2><span>${items.length} file${items.length===1?'':'s'}</span>`;
     const grid=document.createElement('div');grid.className='gallery-grid size-medium';items.forEach(({img,index})=>grid.append(createTile(img,index)));
     section.append(heading,grid);fragment.append(section);
   });galleryGrid.append(fragment);
@@ -134,7 +135,7 @@ function renderFolderView(){
 function renderImageView(){
   galleryGrid.className='image-view';if(!visible.length)return;
   imageViewIndex=Math.max(0,Math.min(imageViewIndex,visible.length-1));const img=visible[imageViewIndex];
-  const media=img.type==='pdf'?`<span class="pdf-inline-preview"><b>PDF</b><span>${escapeHtml(img.name)}</span><small>Open document</small></span>`:`<img src="${img.url}" alt="${escapeHtml(img.name)}">`;
+  const media=img.type==='pdf'?`<span class="pdf-inline-preview"><b>PDF</b><span>${escapeHtml(img.name)}</span><small>Open document</small></span>`:img.type==='image'?`<img src="${img.url}" alt="${escapeHtml(img.name)}">`:`<span class="file-inline-preview"><b>${escapeHtml(getFileExtension(img.name))}</b><span>${escapeHtml(img.name)}</span><small>${escapeHtml(getFileKind(img.file))} · ${formatBytes(img.size)}</small></span>`;
   galleryGrid.innerHTML=`<div class="image-stage"><button type="button" class="image-step" data-step="-1" aria-label="Previous file">‹</button><button type="button" class="image-focus" data-index="${imageViewIndex}" aria-label="Open ${escapeHtml(img.name)} fullscreen">${media}</button><button type="button" class="image-step" data-step="1" aria-label="Next file">›</button></div><div class="image-details"><strong>${escapeHtml(img.name)}</strong><span>${escapeHtml(img.folder)} · ${imageViewIndex+1} of ${visible.length}</span></div>`;
 }
 
@@ -150,11 +151,11 @@ galleryGrid.addEventListener('click',e=>{
 
 function openLightbox(index){currentIndex=index;lightbox.showModal();document.body.style.overflow='hidden';updateLightbox()}
 async function updateLightbox(){
-  const item=visible[currentIndex];if(!item)return;const image=document.querySelector('#lightboxImage');
+  const item=visible[currentIndex];if(!item)return;const image=document.querySelector('#lightboxImage'),fileViewer=document.querySelector('#fileViewer');
   lightbox.classList.toggle('viewing-pdf',item.type==='pdf');
   hideMediaName();
   cancelPdfRenders();if(pdfDocument){pdfDocument.destroy();pdfDocument=null}
-  if(item.type==='pdf'){image.hidden=true;image.removeAttribute('src');pdfViewer.hidden=false;await loadPdf(item)}else{pdfViewer.hidden=true;image.hidden=false;image.src=item.url;image.alt=item.name}
+  if(item.type==='pdf'){image.hidden=true;image.removeAttribute('src');fileViewer.hidden=true;pdfViewer.hidden=false;await loadPdf(item)}else if(item.type==='image'){pdfViewer.hidden=true;fileViewer.hidden=true;image.hidden=false;image.src=item.url;image.alt=item.name}else{pdfViewer.hidden=true;image.hidden=true;image.removeAttribute('src');fileViewer.hidden=false;document.querySelector('#fileViewerIcon').textContent=getFileExtension(item.name);document.querySelector('#fileViewerName').textContent=item.name;document.querySelector('#fileViewerMeta').textContent=`${getFileKind(item.file)} · ${formatBytes(item.size)}`;const open=document.querySelector('#fileOpen'),download=document.querySelector('#fileDownload');open.href=item.url;download.href=item.url;download.download=item.name}
   document.querySelector('#lightboxName').textContent=item.name;document.querySelector('#lightboxPath').textContent=item.path;document.querySelector('#lightboxCaption').textContent=`${currentIndex+1} of ${visible.length}`;
 }
 function showMediaName(){const item=visible[currentIndex],overlay=document.querySelector('#mediaNameOverlay');if(!item)return;clearTimeout(mediaNameTimer);overlay.textContent=item.name;overlay.classList.add('visible');mediaNameTimer=setTimeout(hideMediaName,2800)}
@@ -213,6 +214,9 @@ document.querySelector('.segmented').addEventListener('click',e=>{const b=e.targ
 document.querySelector('.view-switch').addEventListener('click',e=>{const button=e.target.closest('[data-view]');if(button)setViewMode(button.dataset.view)});
 window.addEventListener('beforeunload',()=>urls.forEach(URL.revokeObjectURL));
 function escapeHtml(value){const div=document.createElement('div');div.textContent=value;return div.innerHTML}
+function getFileExtension(name){const parts=name.split('.');return parts.length>1?parts.pop().slice(0,8).toUpperCase():'FILE'}
+function getFileKind(file){if(file.type)return file.type.split('/').pop().replaceAll(/[-_+]/g,' ');return 'Unknown file type'}
+function formatBytes(bytes){if(!Number.isFinite(bytes)||bytes<1)return '0 B';const units=['B','KB','MB','GB','TB'],power=Math.min(Math.floor(Math.log(bytes)/Math.log(1024)),units.length-1);return `${(bytes/1024**power).toFixed(power?1:0)} ${units[power]}`}
 
 async function restoreSavedFolder(){
   const handle=await getFolderHandle().catch(()=>null);

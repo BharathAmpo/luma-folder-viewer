@@ -3,23 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="A private, browser-local image folder viewer.">
+  <meta name="description" content="A private, browser-local folder and file viewer.">
   <meta name="theme-color" content="#171914">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Luma">
-  <title>Luma — Folder image viewer</title>
+  <title>Luma — Private file viewer</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=19">
+  <link rel="stylesheet" href="styles.css?v=20">
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
       <button class="icon-button library-toggle" id="libraryToggle" type="button" aria-label="Close Library panel" aria-expanded="true" title="Show or hide Library">☰</button>
       <a class="brand" href="#" aria-label="Luma home"><span class="brand-mark">L</span><span>Luma</span></a>
-      <div class="privacy"><span aria-hidden="true">●</span> Your images stay on this device</div>
+      <div class="privacy"><span aria-hidden="true">●</span> Your files stay on this device</div>
       <div class="actions">
         <button class="icon-button refresh-button" id="refreshButton" type="button" aria-label="Refresh and keep current folder" title="Normal refresh — keep folder">↻</button>
         <button class="icon-button hard-refresh-button" id="hardRefreshButton" type="button" aria-label="Hard refresh and forget current folder" title="Hard refresh — forget folder">⌫</button>
@@ -29,10 +29,10 @@
       </div>
     </header>
 
-    <aside class="sidebar" aria-label="Image folders">
+    <aside class="sidebar" aria-label="File folders">
       <div class="sidebar-heading"><span>Library</span><span class="count" id="folderCount">0</span></div>
       <button class="nav-item active" data-folder="__all" type="button">
-        <span class="nav-icon">▦</span><span>All images</span><span class="nav-count" id="allCount">0</span>
+        <span class="nav-icon">▦</span><span>All files</span><span class="nav-count" id="allCount">0</span>
       </button>
       <div class="folder-list" id="folderList"></div>
       <div class="sidebar-foot">
@@ -45,17 +45,17 @@
         <div class="empty-art" aria-hidden="true">
           <div class="photo p1"><span></span></div><div class="photo p2"><span></span></div><div class="photo p3"><span></span></div>
         </div>
-        <p class="eyebrow">Your private image space</p>
-        <h1>Every image.<br><em>One beautiful place.</em></h1>
-        <p class="lede">Choose a folder to browse every image and PDF inside it — organized by subfolder, fast to scroll, and ready for fullscreen viewing.</p>
-        <button class="primary hero-button" id="heroUpload" type="button">Choose a media folder</button>
+        <p class="eyebrow">Your private file space</p>
+        <h1>Every file.<br><em>One organized place.</em></h1>
+        <p class="lede">Choose a folder to browse every file inside it — organized by subfolder, searchable, and kept entirely on your device.</p>
+        <button class="primary hero-button" id="heroUpload" type="button">Choose a folder</button>
         <button class="restore-folder" id="restoreFolder" type="button" hidden>Reconnect previous folder</button>
-        <p class="hint">JPG, PNG, GIF, WebP, SVG, AVIF, PDF and more</p>
+        <p class="hint">Images, PDFs, documents, videos, audio, archives and more</p>
       </section>
 
       <section class="gallery-view" id="galleryView" hidden>
         <div class="gallery-head">
-          <div><p class="eyebrow" id="galleryEyebrow">Library</p><h1 id="galleryTitle">All images</h1><p id="galleryMeta"></p></div>
+          <div><p class="eyebrow" id="galleryEyebrow">Library</p><h1 id="galleryTitle">All files</h1><p id="galleryMeta"></p></div>
           <div class="control-stack">
             <div class="view-switch" aria-label="Gallery view">
               <button type="button" data-view="image">File-wise</button>
@@ -66,6 +66,7 @@
               <span>Show</span>
               <button class="active" type="button" data-type-filter="image" aria-pressed="true">Images</button>
               <button class="active" type="button" data-type-filter="pdf" aria-pressed="true">PDFs</button>
+              <button class="active" type="button" data-type-filter="other" aria-pressed="true">Other files</button>
             </div>
             <div class="gallery-controls">
               <label class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="Search files" aria-label="Search files"></label>
@@ -78,13 +79,13 @@
           </div>
         </div>
         <div class="gallery-grid size-medium" id="galleryGrid"></div>
-        <div class="load-sentinel" id="sentinel"><span></span> Loading more images</div>
+        <div class="load-sentinel" id="sentinel"><span></span> Loading more files</div>
         <div class="no-results" id="noResults" hidden>No files match the selected filters.</div>
       </section>
     </main>
   </div>
 
-  <input id="folderInput" type="file" accept="image/*,application/pdf,.pdf" webkitdirectory directory multiple hidden>
+  <input id="folderInput" type="file" webkitdirectory directory multiple hidden>
 
   <dialog class="lightbox" id="lightbox">
     <div class="lightbox-bar">
@@ -95,6 +96,16 @@
     <figure>
       <div class="media-name-overlay" id="mediaNameOverlay" role="status" aria-live="polite"></div>
       <img id="lightboxImage" alt="">
+      <div class="file-viewer" id="fileViewer" hidden>
+        <span class="file-viewer-icon" id="fileViewerIcon"></span>
+        <strong id="fileViewerName"></strong>
+        <span id="fileViewerMeta"></span>
+        <div class="file-viewer-actions">
+          <a class="primary" id="fileOpen" target="_blank" rel="noopener">Open file</a>
+          <a id="fileDownload">Download</a>
+        </div>
+        <small>If this format is supported by your device, it will open in its available app or browser viewer.</small>
+      </div>
       <div class="pdf-viewer" id="pdfViewer" hidden>
         <div class="pdf-toolbar">
           <div class="pdf-brand"><b>L</b><span><strong>Document viewer</strong><small id="pdfDocName"></small></span></div>
@@ -126,7 +137,7 @@
     <h2>Install Luma</h2>
     <div id="installInstructions"></div>
   </dialog>
-  <script src="vendor/pdf.min.js?v=19"></script>
-  <script src="app.js?v=19"></script>
+  <script src="vendor/pdf.min.js?v=20"></script>
+  <script src="app.js?v=20"></script>
 </body>
 </html>

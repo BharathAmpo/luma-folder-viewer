@@ -2,7 +2,7 @@
   "name": "Luma Folder Viewer",
   "short_name": "Luma",
   "id": "./",
-  "description": "Private, on-device image and PDF folder viewer.",
+  "description": "Private, on-device folder and file viewer.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
