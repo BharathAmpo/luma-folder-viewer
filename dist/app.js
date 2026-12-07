@@ -26,6 +26,7 @@ const HANDLE_DB='luma-library',HANDLE_STORE='folders',HANDLE_KEY='current',CACHE
 const librarySources = [];
 const pendingSources = [];
 const SOURCES_KEY = 'librarySources';
+const REFRESH_KEY = 'lumaMobileRefresh';
 function openHandleDb(){return new Promise((resolve,reject)=>{const request=indexedDB.open(HANDLE_DB,2);request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(HANDLE_STORE))db.createObjectStore(HANDLE_STORE);if(!db.objectStoreNames.contains(CACHE_STORE))db.createObjectStore(CACHE_STORE,{keyPath:'id'})};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)})}
 async function getFolderHandle(){const db=await openHandleDb(),handle=await new Promise((resolve,reject)=>{const request=db.transaction(HANDLE_STORE).objectStore(HANDLE_STORE).get(HANDLE_KEY);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)});db.close();return handle}
 async function getFolderFiles(){const db=await openHandleDb(),files=await new Promise((resolve,reject)=>{const request=db.transaction(HANDLE_STORE).objectStore(HANDLE_STORE).get('files');request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)});db.close();return files}
@@ -80,6 +81,7 @@ async function runFolderLoad(getEntries, restore = false, remember) {
     folderLoading.close();
     retryFolderLoad = null;
     remember?.().catch(console.warn);
+    return true;
   } catch (error) {
     console.error(error);
     folderProgress.hidden = true;
@@ -218,7 +220,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=50',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=51',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -667,6 +669,22 @@ async function restoreSavedFolder(){
     if (handle) librarySources.push({handle, root: handle.name});
     else if (files?.length) librarySources.push({files, root: files[0].path.split('/')[0]});
   }
+  const refresh = await takeRefreshSnapshot().catch(() => null);
+  if (refresh) {
+    for (const source of librarySources) {
+      if (source.handle && await source.handle.queryPermission({mode:'read'}).catch(() => 'prompt') !== 'granted') {
+        pendingSources.push(source);
+      }
+    }
+    document.querySelector('#restoreMoreFolders').hidden = !pendingSources.length;
+    if (await runFolderLoad(() => refresh.files, true)) {
+      [...libraryNavigation.querySelectorAll('[data-section]')].find(button => button.dataset.section === refresh.section)?.click();
+      browsePath = refresh.browsePath;
+      searchField.value = refresh.search;
+      applyFilter();
+    }
+    return;
+  }
   for (const source of librarySources) {
     if (source.handle) {
       const permission = await source.handle.queryPermission({mode:'read'}).catch(() => 'prompt');
@@ -1095,14 +1113,58 @@ document.querySelector('#resetPreferences').onclick = () => {
   }
   location.reload();
 };
-document.querySelector('#mobileRefresh').onclick = () => {
-  document.querySelector('#librarySettings').close();
-  if (images.length) {
-    buildFolders();
-    folderList.querySelectorAll('[data-folder]').forEach(button => {
-      button.classList.toggle('active', button.dataset.folder === selectedFolder);
+async function takeRefreshSnapshot() {
+  const token = sessionStorage.getItem(REFRESH_KEY);
+  if (!token) return null;
+  sessionStorage.removeItem(REFRESH_KEY);
+  const db = await openHandleDb();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(HANDLE_STORE, 'readwrite');
+      const store = tx.objectStore(HANDLE_STORE);
+      const request = store.get(REFRESH_KEY);
+      let snapshot = null;
+      request.onsuccess = () => {
+        if (request.result?.token !== token) return;
+        snapshot = request.result;
+        store.delete(REFRESH_KEY);
+      };
+      tx.oncomplete = () => resolve(snapshot);
+      tx.onabort = () => reject(tx.error);
     });
-    applyFilter();
+  } finally { db.close(); }
+}
+
+document.querySelector('#mobileRefresh').onclick = async event => {
+  if (folderBusy) return;
+  if (!images.length) { location.reload(); return; }
+  const button = event.currentTarget;
+  const status = document.querySelector('#mobileRefreshStatus');
+  button.disabled = true;
+  status.textContent = 'Keeping your open folders…';
+  try {
+    const token = crypto.randomUUID();
+    const snapshot = {
+      token,
+      files: images.map(({file, path}) => ({file, path})),
+      section: librarySection,
+      search: searchField.value,
+      browsePath,
+    };
+    const db = await openHandleDb();
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(HANDLE_STORE, 'readwrite');
+        tx.objectStore(HANDLE_STORE).put(snapshot, REFRESH_KEY);
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally { db.close(); }
+    sessionStorage.setItem(REFRESH_KEY, token);
+    location.reload();
+  } catch {
+    status.textContent = 'Could not keep the open folders for a reload. Your library is still open.';
+    button.disabled = false;
   }
 };
 restoreSavedFolder();
