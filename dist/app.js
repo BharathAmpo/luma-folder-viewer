@@ -68,7 +68,12 @@ async function runFolderLoad(getEntries, restore = false, remember) {
   folderProgress.hidden = false;
   folderProgress.removeAttribute('value');
   folderStatus.textContent = 'Scanning folder…';
-  if (!folderLoading.open) folderLoading.showModal();
+  if (!folderLoading.open) {
+    const hasLibrary = images.length > 0;
+    folderLoading.classList.toggle('folder-loading-pill', hasLibrary);
+    if (hasLibrary) folderLoading.show();
+    else folderLoading.showModal();
+  }
   try {
     await yieldFolderPaint();
     await loadFiles(await getEntries(), restore);
@@ -213,7 +218,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=43',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=44',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
