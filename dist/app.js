@@ -136,7 +136,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=38',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=39',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -588,11 +588,12 @@ audioDial.addEventListener('pointerdown', event => {
   if (dialGesture || event.button !== 0 || !Number.isFinite(audioElement.duration)) return;
   audioDial.querySelector('input').focus({preventScroll: true});
   audioDial.setPointerCapture(event.pointerId);
+  const draggingDot = Boolean(event.target.closest('.audio-dial-orbit span'));
   dialGesture = {
     id: event.pointerId, x: event.clientX, y: event.clientY,
     angle: dialAngle(event), position: audioElement.currentTime,
-    speed: audioElement.playbackRate, dragging: false,
-    timer: setTimeout(() => {
+    speed: audioElement.playbackRate, dragging: draggingDot,
+    timer: draggingDot ? null : setTimeout(() => {
       if (audioElement.paused) return;
       audioElement.playbackRate = 2;
       dialSpeed.hidden = false;
