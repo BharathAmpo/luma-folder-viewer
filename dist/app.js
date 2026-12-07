@@ -38,16 +38,85 @@ async function makeThumbnail(item){if(item.type!=='image'||item.thumbUrl||!/^ima
 function scheduleThumbnailCaching(items){const pending=items.filter(item=>item.type==='image'&&!item.thumbUrl);let index=0;const work=async deadline=>{while(index<pending.length&&(deadline?.timeRemaining?.()>5||!deadline)){await makeThumbnail(pending[index++]);if(!deadline)break}if(index<pending.length){if('requestIdleCallback' in window)requestIdleCallback(work,{timeout:1500});else setTimeout(()=>work(),120)}else trimPreviewCache().catch(console.warn)};if('requestIdleCallback' in window)requestIdleCallback(work,{timeout:1200});else setTimeout(()=>work(),120)}
 async function trimPreviewCache(){const records=await readPreviewCache(),thumbs=records.filter(record=>record.kind==='thumbnail').sort((a,b)=>b.lastUsed-a.lastUsed),estimate=await navigator.storage?.estimate?.(),budget=Math.min(256*1024**2,Math.max(32*1024**2,(estimate?.quota||640*1024**2)*.08));let used=0,keep=0;for(const record of thumbs){const size=record.blob?.size||0;if(keep>=600||used+size>budget)break;used+=size;keep++}if(keep===thumbs.length)return;const db=await openHandleDb();await new Promise((resolve,reject)=>{const tx=db.transaction(CACHE_STORE,'readwrite'),store=tx.objectStore(CACHE_STORE);thumbs.slice(keep).forEach(record=>store.delete(record.id));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close()}
 async function clearPreviewCache(){const db=await openHandleDb();await new Promise((resolve,reject)=>{const tx=db.transaction(CACHE_STORE,'readwrite');tx.objectStore(CACHE_STORE).clear();tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close()}
-async function readDirectory(handle,path=handle.name){const found=[];for await(const [name,entry] of handle.entries()){const entryPath=`${path}/${name}`;if(entry.kind==='directory')found.push(...await readDirectory(entry,entryPath));else found.push({file:await entry.getFile(),path:entryPath})}return found}
+const folderLoading = document.querySelector('#folderLoading');
+const folderStatus = document.querySelector('#folderLoadingStatus');
+const folderProgress = document.querySelector('#folderLoadingProgress');
+const folderActions = document.querySelector('#folderLoadingActions');
+let retryFolderLoad;
+let folderBusy = false;
+
+function showFolderProgress(loaded, total) {
+  folderProgress.max = total;
+  folderProgress.value = loaded;
+  folderStatus.textContent = `${loaded.toLocaleString()} of ${total.toLocaleString()} files loaded · ${Math.floor(loaded / total * 100)}%`;
+}
+
+async function scanDirectory(handle, path, found) {
+  for await (const [name, entry] of handle.entries()) {
+    const entryPath = `${path}/${name}`;
+    if (entry.kind === 'directory') await scanDirectory(entry, entryPath, found);
+    else found.push({handle: entry, path: entryPath});
+  }
+}
+
+async function runFolderLoad(getEntries, restore = false, remember) {
+  if (folderBusy) return;
+  folderBusy = true;
+  retryFolderLoad = () => runFolderLoad(getEntries, restore, remember);
+  folderActions.hidden = true;
+  folderProgress.hidden = false;
+  folderProgress.removeAttribute('value');
+  folderStatus.textContent = 'Scanning folder…';
+  if (!folderLoading.open) folderLoading.showModal();
+  try {
+    await yieldFolderPaint();
+    await loadFiles(await getEntries(), restore);
+    folderLoading.close();
+    retryFolderLoad = null;
+    remember?.().catch(console.warn);
+  } catch (error) {
+    console.error(error);
+    folderProgress.hidden = true;
+    folderStatus.textContent = error.message === 'empty folder' ? 'This folder contains no files.' : 'Could not load this folder. Try again or choose another folder.';
+    folderActions.hidden = false;
+  } finally {
+    folderBusy = false;
+  }
+}
+
+function yieldFolderPaint() {
+  return new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+}
+
+function loadFolderHandle(handle, restore = false) {
+  return runFolderLoad(async () => {
+    const found = [];
+    await scanDirectory(handle, handle.name, found);
+    return found;
+  }, restore, restore ? undefined : () => saveFolderHandle(handle));
+}
+
+folderLoading.addEventListener('cancel', event => {
+  if (folderBusy) event.preventDefault();
+});
+document.querySelector('#retryFolder').addEventListener('click', () => retryFolderLoad?.());
+document.querySelector('#selectAnotherFolder').addEventListener('click', () => {
+  folderLoading.close();
+  openFolder();
+});
 async function openFolder(){
   if(!window.showDirectoryPicker){folderInput.click();return}
-  try{const handle=await window.showDirectoryPicker({mode:'read'});await saveFolderHandle(handle);await loadFiles(await readDirectory(handle))}catch(error){if(error?.name!=='AbortError')console.error(error)}
+  try{const handle=await window.showDirectoryPicker({mode:'read'});await loadFolderHandle(handle)}catch(error){if(error?.name!=='AbortError')console.error(error)}
 }
 ['#heroUpload','#headerUpload'].forEach(id=>document.querySelector(id).addEventListener('click',openFolder));
-folderInput.addEventListener('change',e=>{const files=[...e.target.files];loadFiles(files);saveFolderFiles(files).catch(error=>console.warn('Folder could not be saved for refresh',error))});
+folderInput.addEventListener('change', event => {
+  const files = Array.from(event.target.files);
+  event.target.value = '';
+  if (files.length) runFolderLoad(() => files, false, () => saveFolderFiles(files));
+});
 document.querySelector('#refreshButton').addEventListener('click',()=>location.reload());
 document.querySelector('#hardRefreshButton').addEventListener('click',async()=>{await forgetFolderHandle().catch(console.error);localStorage.removeItem('lumaFolder');localStorage.removeItem('lumaView');localStorage.removeItem('lumaStructure');localStorage.removeItem('lumaGridSize');location.reload()});
-document.querySelector('#restoreFolder').addEventListener('click',async()=>{const handle=await getFolderHandle().catch(()=>null);if(!handle)return;try{if(await handle.requestPermission({mode:'read'})==='granted'){document.querySelector('#restoreFolder').hidden=true;await loadFiles(await readDirectory(handle),true)}}catch(error){console.error(error)}});
+document.querySelector('#restoreFolder').addEventListener('click',async()=>{const handle=await getFolderHandle().catch(()=>null);if(!handle)return;try{if(await handle.requestPermission({mode:'read'})==='granted'){document.querySelector('#restoreFolder').hidden=true;await loadFolderHandle(handle,true)}}catch(error){console.error(error)}});
 document.querySelector('#themeButton').addEventListener('click',()=>document.documentElement.classList.toggle('dark'));
 const installButton=document.querySelector('#installButton'),isIos=/iphone|ipad|ipod/i.test(navigator.userAgent);
 if(isIos&&!window.matchMedia('(display-mode: standalone)').matches)installButton.hidden=false;
@@ -60,7 +129,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=29',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=30',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -71,21 +140,38 @@ libraryToggle.addEventListener('click',()=>{
 });
 
 async function loadFiles(files,restore=false){
+  if (!files.length) throw new Error('empty folder');
+  showFolderProgress(0, files.length);
+  const nextImages = [];
+  const nextUrls = [];
+  try {
+    for (const [index, entry] of files.entries()) {
+      const file = entry.handle ? await entry.handle.getFile() : entry.file || entry;
+      const path = entry.path || file.webkitRelativePath || file.name;
+      const parts = path.split('/');
+      const root=parts.length>1?parts[0]:'Selected files';
+      const relativeFolder=parts.length>2?parts.slice(1,-1).join('/'):'';
+      const folder=relativeFolder?relativeFolder.replaceAll('/',' / '):root;
+      const url=URL.createObjectURL(file);nextUrls.push(url);
+      const audioFile=file.type.startsWith('audio/')||/\.(mp3|m4a|aac|flac|wav|wave|ogg|oga|opus)$/i.test(file.name);
+      const videoFile=file.type.startsWith('video/')||/\.(mp4|m4v|mov|webm|mkv|avi|wmv|mpeg|mpg|ogv)$/i.test(file.name);
+      const type=(file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf'))?'pdf':file.type.startsWith('image/')?'image':videoFile?'video':audioFile?'audio':'other';
+      nextImages.push({file,url,index,name:file.name,path,folder,relativeFolder,root,size:file.size,type});
+      if ((index + 1) % 32 === 0 || index + 1 === files.length) {
+        showFolderProgress(index + 1, files.length);
+        await yieldFolderPaint();
+      }
+    }
+  } catch (error) {
+    nextUrls.forEach(URL.revokeObjectURL);
+    throw error;
+  }
   stopMusic();
-  urls.forEach(URL.revokeObjectURL);urls.clear();
-  images=files.map(entry=>entry?.file?entry:{file:entry,path:entry.webkitRelativePath||entry.name}).map((entry,index)=>{
-    const file=entry.file,path=entry.path,parts=path.split('/');
-    const root=parts.length>1?parts[0]:'Selected files';
-    const relativeFolder=parts.length>2?parts.slice(1,-1).join('/'):'';
-    const folder=relativeFolder?relativeFolder.replaceAll('/',' / '):root;
-    const url=URL.createObjectURL(file);urls.add(url);
-    const audioFile=file.type.startsWith('audio/')||/\.(mp3|m4a|aac|flac|wav|wave|ogg|oga|opus)$/i.test(file.name);
-    const videoFile=file.type.startsWith('video/')||/\.(mp4|m4v|mov|webm|mkv|avi|wmv|mpeg|mpg|ogv)$/i.test(file.name);
-    const type=(file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf'))?'pdf':file.type.startsWith('image/')?'image':videoFile?'video':audioFile?'audio':'other';
-    return{file,url,index,name:file.name,path,folder,relativeFolder,root,size:file.size,type};
-  });
+  urls.forEach(URL.revokeObjectURL);
+  urls.clear();
+  nextUrls.forEach(url => urls.add(url));
+  images = nextImages;
   images.sort((a,b)=>a.path.localeCompare(b.path,undefined,{numeric:true,sensitivity:'base'}));
-  if(!images.length){alert('That folder does not contain any files.');return}
   await hydrateThumbnailCache(images).catch(error=>console.warn('Preview cache could not be read',error));
   emptyState.hidden=true;galleryView.hidden=false;buildFolders();
   const rememberedFolder=restore?localStorage.getItem('lumaFolder'):null,rememberedView=restore?localStorage.getItem('lumaView'):null,rememberedStructure=restore?localStorage.getItem('lumaStructure'):null;
@@ -348,8 +434,8 @@ function formatBytes(bytes){if(!Number.isFinite(bytes)||bytes<1)return '0 B';con
 
 async function restoreSavedFolder(){
   const handle=await getFolderHandle().catch(()=>null);
-  if(handle&&window.showDirectoryPicker){try{if(await handle.queryPermission({mode:'read'})==='granted'){await loadFiles(await readDirectory(handle),true);return}document.querySelector('#restoreFolder').hidden=false;return}catch(error){console.error(error)}}
-  const savedFiles=await getFolderFiles().catch(()=>null);if(savedFiles?.length)await loadFiles(savedFiles,true);
+  if(handle&&window.showDirectoryPicker){try{if(await handle.queryPermission({mode:'read'})==='granted'){await loadFolderHandle(handle,true);return}document.querySelector('#restoreFolder').hidden=false;return}catch(error){console.error(error)}}
+  const savedFiles=await getFolderFiles().catch(()=>null);if(savedFiles?.length)await runFolderLoad(() => savedFiles,true);
 }
 const sectionSearch = new Map();
 const searchField = document.querySelector('#searchInput');

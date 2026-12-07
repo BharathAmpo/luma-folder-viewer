@@ -36,12 +36,19 @@
 .library-options::backdrop { background: #0008; }
 .library-options form { float: right; }
 .library-options > div { margin-top: 12px; flex-wrap: wrap; }
+#viewOptions .segmented:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+}
+#viewOptions .segmented button { width: auto; padding-inline: 3px; font-size: 13px; }
+#viewOptions .segmented button.active { background: var(--surface); }
 .tile-info small { display: none; }
-.gallery-grid.size-list { grid-template-columns: minmax(0, 1fr); }
+.gallery-grid.size-list { grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .size-list .tile {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   aspect-ratio: auto;
   min-height: 64px;
   padding: 8px;
@@ -50,7 +57,8 @@
   text-align: left;
 }
 .size-list .tile > :first-child { width: 48px; height: 48px; flex: 0 0 48px; border-radius: 8px; overflow: hidden; }
-.size-list .tile b { width: auto; min-width: 0; height: auto; font-size: 12px; }
+.size-list .tile b { display: grid; place-items: center; width: 100%; min-width: 0; height: 100%; border-radius: 8px; font-size: 11px; box-shadow: none; }
+.size-list .audio-preview b { font-size: 25px; }
 .size-list .tile > :first-child > span { display: none; }
 .size-list .tile-info {
   position: static;
@@ -63,9 +71,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-weight: 650;
 }
-.size-list .tile-info small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.size-list .tile-info small { display: block; margin-top: 3px; color: var(--muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
 .local-video { width: min(100%, 1200px); max-height: 85dvh; }
+#folderLoadingProgress { width: 100%; height: 16px; accent-color: var(--accent); }
+#folderLoadingActions button { border: 1px solid var(--line); }
 .audio-dial { position: relative; width: fit-content; margin: 0 auto 24px; touch-action: none; user-select: none; cursor: grab; }
 .audio-dial .audio-art { margin: 0; }
 .audio-dial:focus-within { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 50%; }
