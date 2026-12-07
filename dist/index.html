@@ -12,7 +12,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=27">
+  <link rel="stylesheet" href="styles.css?v=28">
+  <link rel="stylesheet" href="library.css?v=28">
 </head>
 <body>
   <div class="app-shell">
@@ -24,7 +25,7 @@
         <button class="icon-button refresh-button" id="refreshButton" type="button" aria-label="Refresh and keep current folder" title="Normal refresh — keep folder">↻</button>
         <button class="icon-button hard-refresh-button" id="hardRefreshButton" type="button" aria-label="Hard refresh and forget current folder" title="Hard refresh — forget folder">⌫</button>
         <button class="icon-button install-button" id="installButton" type="button" aria-label="Install Luma app" title="Install app" hidden>↓</button>
-        <button class="icon-button cache-button" id="clearCacheButton" type="button" aria-label="Clear folder preview cache" title="Clear preview cache">▧</button>
+        <button class="icon-button cache-button" id="clearCacheButton" type="button" aria-label="Open settings" title="Settings">⚙</button>
         <button class="icon-button" id="themeButton" type="button" aria-label="Toggle theme" title="Toggle theme">◐</button>
         <button class="primary compact" id="headerUpload" type="button">Choose folder</button>
       </div>
@@ -58,6 +59,10 @@
         <div class="gallery-head">
           <div><p class="eyebrow" id="galleryEyebrow">Library</p><h1 id="galleryTitle">All files</h1><p id="galleryMeta"></p></div>
           <div class="control-stack">
+            <button class="icon-button" id="viewOptionsButton" type="button">View options</button>
+            <dialog class="library-options" id="viewOptions">
+              <form method="dialog"><button type="submit">Done</button></form>
+              <h2>View options</h2>
             <div class="structure-switch" id="structureSwitch" aria-label="Folder display">
               <button type="button" data-structure="browse">Browse folders</button>
               <button class="active" type="button" data-structure="flat">Flatten files</button>
@@ -72,16 +77,19 @@
               <button class="active" type="button" data-type-filter="image" aria-pressed="true">Images</button>
               <button class="active" type="button" data-type-filter="pdf" aria-pressed="true">PDFs</button>
               <button class="active" type="button" data-type-filter="audio" aria-pressed="true">Audio</button>
+              <button type="button" data-type-filter="video" aria-pressed="true">Videos</button>
               <button class="active" type="button" data-type-filter="other" aria-pressed="true">Other files</button>
             </div>
             <div class="gallery-controls">
-              <label class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="Search files" aria-label="Search files"></label>
               <div class="segmented" aria-label="Image size">
                 <button type="button" data-size="small" aria-label="Super grid, five files per row" title="Super grid">▦</button>
                 <button class="active" type="button" data-size="medium" aria-label="Normal grid, three files per row" title="Normal grid">▦</button>
                 <button type="button" data-size="large" aria-label="Single grid, one file per row" title="Single grid">▣</button>
+                <button type="button" data-size="list">List</button>
               </div>
             </div>
+            </dialog>
+            <label class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="Search files" aria-label="Search files"></label>
           </div>
         </div>
         <div class="folder-trail" id="folderTrail" hidden><button type="button" id="folderUp">Up</button><span id="folderPath">Selected folder</span></div>
@@ -93,6 +101,29 @@
   </div>
 
   <input id="folderInput" type="file" webkitdirectory directory multiple hidden>
+  <section class="mini-player" id="miniPlayer" aria-label="Music player" hidden>
+    <button id="miniOpen" type="button" aria-label="Open music player">
+      <span class="mini-art" aria-hidden="true">♪</span>
+      <span class="mini-track"><strong id="miniTitle"></strong><small id="miniFolder"></small></span>
+    </button>
+    <button id="miniPause" type="button" aria-label="Play">▶</button>
+    <button id="miniNext" type="button" aria-label="Next track">⏭</button>
+    <button id="miniStop" type="button" aria-label="Stop music and clear queue">×</button>
+    <progress id="miniProgress" aria-label="Playback progress" max="1" value="0"></progress>
+  </section>
+  <nav class="media-nav" aria-label="Library sections">
+    <button type="button" data-section="all" aria-current="page">All</button>
+    <button type="button" data-section="image">Images</button>
+    <button type="button" data-section="video">Videos</button>
+    <button type="button" data-section="audio">Music</button>
+    <button type="button" data-section="files">Files</button>
+  </nav>
+  <dialog class="library-options" id="librarySettings">
+    <form method="dialog"><button type="submit">Done</button></form>
+    <h2>Settings</h2>
+    <button id="clearPreviewCacheAction" type="button">Clear preview cache</button>
+    <p id="cacheStatus" role="status"></p>
+  </dialog>
 
   <dialog class="lightbox" id="lightbox">
     <div class="lightbox-bar">
@@ -103,11 +134,17 @@
     <figure>
       <div class="media-name-overlay" id="mediaNameOverlay" role="status" aria-live="polite"></div>
       <img id="lightboxImage" alt="">
+      <video class="local-video" id="localVideo" controls playsinline hidden></video>
       <div class="audio-player" id="audioPlayer" hidden>
         <audio id="audioElement" preload="metadata"></audio>
-        <div class="audio-art" aria-hidden="true"><span>♪</span><i></i><i></i><i></i></div>
+        <div class="audio-dial" id="audioDial">
+          <div class="audio-art" aria-hidden="true"><span>♪</span><i></i><i></i><i></i></div>
+          <output id="dialTime" aria-hidden="true">0:00</output>
+          <strong id="dialSpeed" hidden>2×</strong>
+          <input id="audioSeek" type="range" min="0" max="100" value="0" step="0.1" aria-label="Track position">
+        </div>
         <div class="audio-track-info"><p>Now playing</p><h2 id="audioTitle"></h2><span id="audioMeta"></span></div>
-        <div class="audio-progress-row"><span id="audioElapsed">0:00</span><input id="audioSeek" type="range" min="0" max="100" value="0" step="0.1" aria-label="Track position"><span id="audioDuration">0:00</span></div>
+        <div class="audio-progress-row" hidden><span id="audioElapsed">0:00</span><span id="audioDuration">0:00</span></div>
         <div class="audio-main-controls">
           <button id="audioPrevious" type="button" aria-label="Previous audio">‹</button>
           <button class="audio-play" id="audioPlay" type="button" aria-label="Play">▶</button>
@@ -167,7 +204,7 @@
     <h2>Install Luma</h2>
     <div id="installInstructions"></div>
   </dialog>
-  <script src="vendor/pdf.min.js?v=27"></script>
-  <script src="app.js?v=27"></script>
+  <script src="vendor/pdf.min.js?v=28"></script>
+  <script src="app.js?v=28"></script>
 </body>
 </html>

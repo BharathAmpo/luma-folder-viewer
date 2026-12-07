@@ -1,0 +1,110 @@
+.media-nav {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.media-nav button, .library-options button {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.media-nav button[aria-current], .library-options button.active {
+  background: var(--sidebar);
+  font-weight: 750;
+}
+.app-shell { margin-bottom: calc(58px + env(safe-area-inset-bottom)); }
+.gallery-head #viewOptionsButton { width: auto; padding-inline: 12px; }
+.library-options {
+  width: min(480px, calc(100% - 24px));
+  max-height: 85dvh;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.library-options::backdrop { background: #0008; }
+.library-options form { float: right; }
+.library-options > div { margin-top: 12px; flex-wrap: wrap; }
+.tile-info small { display: none; }
+.gallery-grid.size-list { grid-template-columns: minmax(0, 1fr); }
+.size-list .tile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  aspect-ratio: auto;
+  min-height: 64px;
+  padding: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+}
+.size-list .tile > :first-child { width: 48px; height: 48px; flex: 0 0 48px; border-radius: 8px; overflow: hidden; }
+.size-list .tile b { width: auto; min-width: 0; height: auto; font-size: 12px; }
+.size-list .tile > :first-child > span { display: none; }
+.size-list .tile-info {
+  position: static;
+  min-width: 0;
+  transform: none;
+  opacity: 1;
+  background: none;
+  color: inherit;
+  padding: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.size-list .tile-info small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.local-video { width: min(100%, 1200px); max-height: 85dvh; }
+.audio-dial { position: relative; width: fit-content; margin: 0 auto 24px; touch-action: none; user-select: none; cursor: grab; }
+.audio-dial .audio-art { margin: 0; }
+.audio-dial:focus-within { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 50%; }
+.audio-dial output, .audio-dial > strong { position: absolute; z-index: 2; left: 50%; transform: translateX(-50%); padding: 4px 9px; border-radius: 20px; background: #111e; color: white; pointer-events: none; font-variant-numeric: tabular-nums; }
+.audio-dial output { bottom: 18%; }
+.audio-dial > strong { top: 12%; }
+.audio-dial input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.audio-player .audio-main-controls { margin-top: 22px; }
+.audio-progress-row[hidden] { display: none; }
+.mini-player {
+  position: fixed;
+  inset: auto 8px calc(58px + env(safe-area-inset-bottom));
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  max-width: 520px;
+  margin: auto;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 5px 18px #0002;
+  overflow: hidden;
+}
+.mini-player[hidden] { display: none; }
+.mini-player button { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: inherit; cursor: pointer; }
+#miniOpen { display: flex; flex: 1; min-width: 0; align-items: center; gap: 10px; text-align: left; }
+.mini-art { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 8px; background: var(--accent); color: #17200d; }
+.mini-track { min-width: 0; }
+.mini-track > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-track small { color: var(--muted); }
+.mini-player progress { position: absolute; inset: auto 0 0; width: 100%; height: 3px; accent-color: var(--accent); }
+.has-mini-player .app-shell { margin-bottom: calc(114px + env(safe-area-inset-bottom)); }
+@media (max-width: 760px) {
+  .media-nav button { flex: 1; padding-inline: 2px; }
+  .app-shell { margin-bottom: calc(122px + env(safe-area-inset-bottom)); }
+  .app-shell .sidebar { bottom: calc(58px + env(safe-area-inset-bottom)); }
+  .has-mini-player .app-shell { margin-bottom: calc(178px + env(safe-area-inset-bottom)); }
+  .has-mini-player .app-shell .sidebar { bottom: calc(114px + env(safe-area-inset-bottom)); }
+  .library-options { margin: auto auto 0; border-radius: 18px 18px 0 0; }
+}
