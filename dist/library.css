@@ -1,3 +1,28 @@
+:root {
+  --bg: #f7f5fb;
+  --ink: #211b2e;
+  --muted: #635b72;
+  --line: #e5deef;
+  --sidebar: #eeebf6;
+  --accent: #a78bfa;
+  --accent-ink: #160c28;
+  --secondary: #67e8f9;
+}
+:root.dark {
+  --bg: #10101b;
+  --surface: #1d1c2b;
+  --ink: #faf7f2;
+  --muted: #b9b2c9;
+  --line: #373345;
+  --sidebar: #161522;
+}
+.audio-player { background: linear-gradient(145deg, #30264b, #11101d 70%); }
+.audio-tile, .audio-inline-preview { background: linear-gradient(145deg, #30264b, #11101d); }
+.audio-preview b, .audio-inline-preview b { background: radial-gradient(circle at 34% 30%, #ddd0ff, var(--accent) 45%, #6745bb); }
+.audio-art { background: repeating-radial-gradient(circle, #302a45 0 16px, #211f32 17px 19px); }
+.audio-main-controls .audio-play { color: var(--accent-ink); box-shadow: 0 10px 34px #8b5cf640; }
+.audio-track-info span, .audio-secondary-controls, .audio-queue-heading span { color: #c2bcd1; }
+.pdf-viewer .pdf-toolbar { background: #211f32; }
 .media-nav {
   position: fixed;
   inset: auto 0 0;
@@ -79,6 +104,16 @@
 }
 .size-list .tile-info small { display: block; margin-top: 3px; color: var(--muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
 .local-video { width: min(100%, 1200px); max-height: 85dvh; }
+.contain-images .gallery-grid .tile img { object-fit: contain; }
+.lightbox.viewing-video figure { grid-template-rows: minmax(0, 1fr) auto auto; }
+.lightbox.viewing-video .local-video { max-height: 65dvh; object-fit: contain; }
+.video-controls:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 8px; }
+.video-controls button, .video-dock button { min-height: 36px; border: 1px solid #fff4; border-radius: 8px; background: #242424; color: white; padding: 6px 9px; }
+#videoSeek { flex: 1 1 110px; accent-color: var(--accent); }
+#videoStatus:empty { display: none; }
+#librarySettings > label { display: block; margin-block: 12px; }
+.video-dock:not([hidden]) { position: fixed; right: 10px; bottom: calc(122px + env(safe-area-inset-bottom)); z-index: 9; width: min(280px, 75vw); padding: 6px; background: #151515; border-radius: 10px; }
+.video-dock video { display: block; width: 100%; max-height: 34dvh; }
 #folderLoadingProgress { width: 100%; height: 16px; accent-color: var(--accent); }
 #folderLoadingActions button { border: 1px solid var(--line); }
 .audio-dial { position: relative; width: fit-content; margin: 0 auto 24px; touch-action: none; user-select: none; cursor: grab; }
@@ -131,7 +166,7 @@
 .mini-track { min-width: 0; }
 .mini-track > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mini-track small { color: var(--muted); }
-.mini-player progress { position: absolute; inset: auto 0 0; width: 100%; height: 3px; accent-color: var(--accent); }
+.mini-player progress { position: absolute; inset: auto 0 0; width: 100%; height: 3px; accent-color: var(--secondary); }
 .has-mini-player .app-shell { margin-bottom: calc(114px + env(safe-area-inset-bottom)); }
 @media (max-width: 760px) {
   .topbar .settings-toggle { grid-area: 1 / 2; justify-self: end; margin-left: 0; }

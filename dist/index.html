@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="A private, browser-local folder and file viewer.">
-  <meta name="theme-color" content="#171914">
+  <meta name="theme-color" content="#10101b">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Luma">
@@ -12,8 +12,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=31">
-  <link rel="stylesheet" href="library.css?v=31">
+  <link rel="stylesheet" href="styles.css?v=32">
+  <link rel="stylesheet" href="library.css?v=32">
 </head>
 <body>
   <div class="app-shell">
@@ -61,6 +61,7 @@
             <dialog class="library-options" id="viewOptions">
               <form method="dialog"><button type="submit">Done</button></form>
               <h2>View options</h2>
+              <label>Sort by <select id="librarySort"><option value="path">Folder and name</option><option value="name">File name</option><option value="newest">Recently modified</option><option value="size">Largest first</option></select></label>
             <div class="structure-switch" id="structureSwitch" aria-label="Folder display">
               <button type="button" data-structure="browse">Browse folders</button>
               <button class="active" type="button" data-structure="flat">Flatten files</button>
@@ -129,11 +130,16 @@
     <form method="dialog"><button type="submit">Done</button></form>
     <h2>Settings</h2>
     <div class="settings-actions">
-      <button id="themeButton" type="button" aria-pressed="false">Dark theme</button>
+      <button id="themeButton" type="button" aria-pressed="true">Dark theme</button>
       <button id="headerUpload" type="button">Choose folder</button>
     </div>
     <button id="clearPreviewCacheAction" type="button">Clear preview cache</button>
     <p id="cacheStatus" role="status"></p>
+    <p id="offlineStatus" role="status"></p>
+    <label>Default video speed <select id="defaultVideoSpeed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
+    <label><input id="rememberVideo" type="checkbox" checked> Resume videos where I left off</label>
+    <label><input id="fitPdfOnOpen" type="checkbox" checked> Fit PDF to width when opened</label>
+    <label><input id="containImages" type="checkbox"> Show entire image in grid thumbnails</label>
   </dialog>
 
   <dialog class="lightbox" id="lightbox">
@@ -146,6 +152,21 @@
       <div class="media-name-overlay" id="mediaNameOverlay" role="status" aria-live="polite"></div>
       <img id="lightboxImage" alt="">
       <video class="local-video" id="localVideo" controls playsinline hidden></video>
+      <div id="videoControls" class="video-controls" hidden>
+        <button id="videoPlay" type="button">Play</button>
+        <input id="videoSeek" type="range" min="0" max="1000" value="0" aria-label="Video position">
+        <output id="videoTime">0:00</output>
+        <label>Speed <select id="videoSpeed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
+        <button id="videoCaptions" type="button">Subtitles</button>
+        <button id="videoFullscreen" type="button">Fullscreen</button>
+        <button id="videoPopup" type="button">Pop out</button>
+        <input id="videoCaptionFile" type="file" accept=".vtt,text/vtt" hidden>
+        <span id="videoStatus" role="status"></span>
+      </div>
+      <section id="videoDock" class="video-dock" hidden aria-label="Floating video player">
+        <button id="videoExpand" type="button">Expand</button>
+        <button id="videoStop" type="button">Close</button>
+      </section>
       <div class="audio-player" id="audioPlayer" hidden>
         <audio id="audioElement" preload="metadata"></audio>
         <div class="audio-dial" id="audioDial">
@@ -220,7 +241,7 @@
     <h2>Install Luma</h2>
     <div id="installInstructions"></div>
   </dialog>
-  <script src="vendor/pdf.min.js?v=31"></script>
-  <script src="app.js?v=31"></script>
+  <script src="vendor/pdf.min.js?v=32"></script>
+  <script src="app.js?v=32"></script>
 </body>
 </html>

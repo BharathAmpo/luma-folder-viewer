@@ -136,7 +136,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=31',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=32',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -215,6 +215,10 @@ function applyFilter(){
   const q=document.querySelector('#searchInput').value.trim().toLowerCase();
   const inScope=img=>structureMode==='browse'?(q?(img.relativeFolder===browsePath||img.relativeFolder.startsWith(`${browsePath}/`)||!browsePath):img.relativeFolder===browsePath):(selectedFolder==='__all'||img.folder===selectedFolder);
   filtered=images.filter(img=>inScope(img)&&matchesLibrarySection(img)&&selectedTypes.has(img.type)&&(!q||img.name.toLowerCase().includes(q)||img.path.toLowerCase().includes(q)));
+  const sort = document.querySelector('#librarySort').value;
+  if (sort === 'name') filtered.sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
+  if (sort === 'newest') filtered.sort((a, b) => b.file.lastModified - a.file.lastModified);
+  if (sort === 'size') filtered.sort((a, b) => b.size - a.size);
   visible=filtered;rendered=0;imageViewIndex=0;galleryGrid.replaceChildren();document.querySelector('#galleryMeta').textContent=`${filtered.length.toLocaleString()} file${filtered.length===1?'':'s'}`;
   document.querySelector('#noResults').hidden=filtered.length!==0||structureMode==='browse'&&!q&&getChildFolders().length!==0;sentinel.hidden=true;
   if(structureMode==='browse'&&!q)renderFolderBrowser();else if(viewMode==='folder')renderFolderView();else if(viewMode==='image')renderImageView();else{sentinel.hidden=filtered.length===0;renderMore()}
@@ -292,8 +296,11 @@ async function updateLightbox(item=visible[currentIndex]){
   if(item.type!=='audio'){audioPlayer.hidden=true}
   const video=document.querySelector('#localVideo');
   video.hidden=item.type!=='video';
-  if(video.hidden){video.pause();video.removeAttribute('src')}
-  if(item.type==='video'){image.hidden=true;pdfViewer.hidden=true;fileViewer.hidden=true;video.src=item.url}
+  lightbox.classList.toggle('viewing-video', !video.hidden);
+  document.querySelector('#videoControls').hidden = video.hidden;
+  if(video.hidden && videoDock.hidden){video.pause();video.removeAttribute('src')}
+  if (!videoDock.hidden && item.type !== 'video') video.hidden = false;
+  if(item.type==='video'){image.hidden=true;pdfViewer.hidden=true;fileViewer.hidden=true;openLocalVideo(item)}
   else if(item.type==='pdf'){image.hidden=true;image.removeAttribute('src');fileViewer.hidden=true;pdfViewer.hidden=false;await loadPdf(item)}else if(item.type==='image'){pdfViewer.hidden=true;fileViewer.hidden=true;image.hidden=false;image.src=item.url;image.alt=item.name}else if(item.type==='audio'){pdfViewer.hidden=true;fileViewer.hidden=true;image.hidden=true;image.removeAttribute('src');audioPlayer.hidden=false;if(currentTrack!==item){prepareAudioQueue(item);loadAudio(item)}}else{pdfViewer.hidden=true;image.hidden=true;image.removeAttribute('src');fileViewer.hidden=false;document.querySelector('#fileViewerIcon').textContent=getFileExtension(item.name);document.querySelector('#fileViewerName').textContent=item.name;document.querySelector('#fileViewerMeta').textContent=`${getFileKind(item.file)} · ${formatBytes(item.size)}`;const open=document.querySelector('#fileOpen'),download=document.querySelector('#fileDownload');open.href=item.url;download.href=item.url;download.download=item.name}
   document.querySelector('#lightboxName').textContent=item.name;document.querySelector('#lightboxPath').textContent=item.path;document.querySelector('#lightboxCaption').textContent=`${currentIndex+1} of ${visible.length}`;
 }
@@ -387,7 +394,7 @@ async function getPdfJs(){
   return pdfjsPromise;
 }
 async function loadPdf(item){
-  const loading=document.querySelector('#pdfLoading');loading.textContent='Rendering PDF…';loading.hidden=false;pdfPageNumber=1;pdfFitMode=true;document.querySelector('#pdfDocName').textContent=item.name;
+  const loading=document.querySelector('#pdfLoading');loading.textContent='Rendering PDF…';loading.hidden=false;pdfPageNumber=1;pdfFitMode=document.querySelector('#fitPdfOnOpen').checked;pdfScale=1;document.querySelector('#pdfDocName').textContent=item.name;
   try{const lib=await getPdfJs(),bytes=new Uint8Array(await item.file.arrayBuffer());pdfDocument=await lib.getDocument({data:bytes}).promise;document.querySelector('#pdfPageCount').textContent=`/ ${pdfDocument.numPages}`;await renderPdfPages()}catch(error){loading.textContent='This PDF could not be rendered. Try selecting the folder again.';console.error(error)}
 }
 function cancelPdfRenders(){pdfRenderGeneration++;pdfRenderTasks.forEach(task=>task.cancel());pdfRenderTasks.clear()}
@@ -446,6 +453,22 @@ async function restoreSavedFolder(){
 }
 const sectionSearch = new Map();
 const searchField = document.querySelector('#searchInput');
+const librarySort = document.querySelector('#librarySort');
+librarySort.value = localStorage.getItem('lumaSort:all') || 'path';
+librarySort.addEventListener('change', () => {
+  localStorage.setItem(`lumaSort:${librarySection}`, librarySort.value);
+  applyFilter();
+});
+for (const id of ['fitPdfOnOpen', 'containImages']) {
+  const option = document.getElementById(id);
+  const saved = localStorage.getItem(id);
+  if (saved !== null) option.checked = saved === 'true';
+  option.addEventListener('change', () => {
+    localStorage.setItem(id, String(option.checked));
+    if (id === 'containImages') document.body.classList.toggle('contain-images', option.checked);
+  });
+}
+document.body.classList.toggle('contain-images', document.querySelector('#containImages').checked);
 const libraryNavigation = document.querySelector('.media-nav');
 
 function matchesLibrarySection(item) {
@@ -459,6 +482,7 @@ libraryNavigation.addEventListener('click', event => {
   if (!button || button.dataset.section === librarySection) return;
   sectionSearch.set(librarySection, searchField.value);
   librarySection = button.dataset.section;
+  librarySort.value = localStorage.getItem(`lumaSort:${librarySection}`) || 'path';
   searchField.value = sectionSearch.get(librarySection) || '';
   libraryNavigation.querySelector('[aria-current]')?.removeAttribute('aria-current');
   button.setAttribute('aria-current', 'page');
@@ -484,7 +508,9 @@ document.querySelector('#clearPreviewCacheAction').addEventListener('click', asy
     button.disabled = false;
   }
 });
-lightbox.addEventListener('close', () => document.querySelector('#localVideo').pause());
+lightbox.addEventListener('close', () => {
+  if (videoDock.hidden && document.pictureInPictureElement !== localVideo && localVideo.webkitPresentationMode !== 'picture-in-picture') localVideo.pause();
+});
 const miniPlayer = document.querySelector('#miniPlayer');
 const miniPause = document.querySelector('#miniPause');
 
@@ -582,5 +608,146 @@ for (const event of ['timeupdate', 'loadedmetadata', 'emptied']) {
     dialTime.textContent = formatTime(audioElement.currentTime);
     document.querySelector('#audioSeek').setAttribute('aria-valuetext', `${dialTime.textContent} of ${formatTime(audioElement.duration)}`);
   });
+}
+const localVideo = document.querySelector('#localVideo');
+const videoControls = document.querySelector('#videoControls');
+const videoDock = document.querySelector('#videoDock');
+const videoSpeed = document.querySelector('#videoSpeed');
+const videoPlay = document.querySelector('#videoPlay');
+const videoSeek = document.querySelector('#videoSeek');
+const videoStatus = document.querySelector('#videoStatus');
+const defaultVideoSpeed = document.querySelector('#defaultVideoSpeed');
+const rememberVideo = document.querySelector('#rememberVideo');
+let activeVideo;
+let captionUrl;
+let lastSavedSecond = -1;
+
+defaultVideoSpeed.value = localStorage.getItem('lumaVideoSpeed') || '1';
+rememberVideo.checked = localStorage.getItem('lumaVideoResume') !== 'false';
+defaultVideoSpeed.onchange = () => localStorage.setItem('lumaVideoSpeed', defaultVideoSpeed.value);
+rememberVideo.onchange = () => localStorage.setItem('lumaVideoResume', String(rememberVideo.checked));
+
+function videoResumeKey() {
+  return `lumaVideo:${activeVideo.path}:${activeVideo.size}:${activeVideo.file.lastModified}`;
+}
+
+function clearVideoCaptions() {
+  localVideo.querySelector('track')?.remove();
+  if (captionUrl) URL.revokeObjectURL(captionUrl);
+  captionUrl = undefined;
+}
+
+function openLocalVideo(item) {
+  videoControls.before(localVideo);
+  videoDock.hidden = true;
+  if (activeVideo === item && localVideo.getAttribute('src')) return;
+  activeVideo = item;
+  lastSavedSecond = -1;
+  clearVideoCaptions();
+  videoStatus.textContent = '';
+  localVideo.controls = false;
+  localVideo.src = item.url;
+  videoSpeed.value = defaultVideoSpeed.value || '1';
+  localVideo.playbackRate = Number(videoSpeed.value);
+}
+
+localVideo.addEventListener('loadedmetadata', () => {
+  if (!activeVideo || !rememberVideo.checked) return;
+  const time = Number(localStorage.getItem(videoResumeKey()));
+  if (time > 0 && time < localVideo.duration - 2) localVideo.currentTime = time;
+});
+localVideo.addEventListener('timeupdate', () => {
+  if (!Number.isFinite(localVideo.duration) || !localVideo.duration) return;
+  videoSeek.value = localVideo.currentTime / localVideo.duration * 1000;
+  document.querySelector('#videoTime').textContent = `${formatTime(localVideo.currentTime)} / ${formatTime(localVideo.duration)}`;
+  const second = Math.floor(localVideo.currentTime);
+  if (activeVideo && rememberVideo.checked && second !== lastSavedSecond) {
+    lastSavedSecond = second;
+    try { localStorage.setItem(videoResumeKey(), String(second)); } catch {}
+  }
+});
+localVideo.addEventListener('error', () => { videoStatus.textContent = 'Your browser could not play this video format.'; });
+for (const event of ['play', 'pause', 'ended']) {
+  localVideo.addEventListener(event, () => { videoPlay.textContent = localVideo.paused ? 'Play' : 'Pause'; });
+}
+localVideo.addEventListener('ended', () => {
+  if (!activeVideo) return;
+  localStorage.removeItem(videoResumeKey());
+  const index = visible.indexOf(activeVideo);
+  const next = visible.findIndex((item, position) => position > index && item.type === 'video');
+  if (!lightbox.open || !lightbox.classList.contains('viewing-video') || index < 0 || next < 0) return;
+  currentIndex = next;
+  updateLightbox();
+  localVideo.play().catch(() => {});
+});
+videoPlay.onclick = () => {
+  if (localVideo.paused) localVideo.play().catch(() => { videoStatus.textContent = 'Video could not start.'; });
+  else localVideo.pause();
+};
+videoSeek.oninput = () => {
+  if (Number.isFinite(localVideo.duration)) localVideo.currentTime = Number(videoSeek.value) / 1000 * localVideo.duration;
+};
+videoSpeed.onchange = () => { localVideo.playbackRate = Number(videoSpeed.value); };
+document.querySelector('#videoFullscreen').onclick = async () => {
+  try {
+    if (localVideo.requestFullscreen) await localVideo.requestFullscreen();
+    else if (localVideo.webkitEnterFullscreen) localVideo.webkitEnterFullscreen();
+    else throw new Error();
+  } catch { videoStatus.textContent = 'Fullscreen is unavailable on this device.'; }
+};
+document.querySelector('#videoCaptions').onclick = () => document.querySelector('#videoCaptionFile').click();
+document.querySelector('#videoCaptionFile').onchange = event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  clearVideoCaptions();
+  captionUrl = URL.createObjectURL(file);
+  const track = document.createElement('track');
+  track.kind = 'subtitles';
+  track.label = file.name;
+  track.src = captionUrl;
+  track.default = true;
+  localVideo.append(track);
+  track.track.mode = 'showing';
+};
+document.body.append(videoDock);
+document.querySelector('#videoPopup').onclick = async () => {
+  try {
+    if (document.pictureInPictureEnabled && localVideo.requestPictureInPicture) {
+      await localVideo.requestPictureInPicture();
+      lightbox.close();
+      return;
+    }
+    if (localVideo.webkitSupportsPresentationMode?.('picture-in-picture')) {
+      localVideo.webkitSetPresentationMode('picture-in-picture');
+      lightbox.close();
+      return;
+    }
+  } catch {}
+  videoDock.hidden = false;
+  localVideo.controls = true;
+  videoDock.prepend(localVideo);
+  lightbox.close();
+};
+document.querySelector('#videoExpand').onclick = () => {
+  if (!activeVideo || lightbox.open) return;
+  lightbox.showModal();
+  document.body.style.overflow = 'hidden';
+  updateLightbox(activeVideo);
+  localVideo.controls = false;
+};
+document.querySelector('#videoStop').onclick = () => {
+  localVideo.pause();
+  videoDock.hidden = true;
+  videoControls.before(localVideo);
+  localVideo.controls = false;
+};
+
+const offlineStatus = document.querySelector('#offlineStatus');
+offlineStatus.textContent = 'Offline availability has not been verified.';
+if ('caches' in window) {
+  caches.keys().then(keys => {
+    if (keys.some(key => /^luma-v\d+$/.test(key))) offlineStatus.textContent = 'App files are cached for offline use.';
+  }).catch(() => {});
 }
 restoreSavedFolder();
