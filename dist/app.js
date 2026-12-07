@@ -7,12 +7,15 @@ const sentinel=document.querySelector('#sentinel');
 const lightbox=document.querySelector('#lightbox');
 const pdfViewer=document.querySelector('#pdfViewer');
 const pdfPages=document.querySelector('#pdfPages');
+const audioPlayer=document.querySelector('#audioPlayer');
+const audioElement=document.querySelector('#audioElement');
 let pdfjsPromise,pdfDocument=null,pdfPageNumber=1,pdfScale=1,pdfFitMode=true,pdfRenderGeneration=0;
 const pdfRenderTasks=new Set();
 let mediaNameTimer=null,pdfFullscreenTimer=null,pdfFileNavTimer=null,pdfPageIndicatorTimer=null;
 let images=[],filtered=[],visible=[],selectedFolder='__all',rendered=0,currentIndex=0,viewMode='grid',imageViewIndex=0;
 let structureMode='flat',browsePath='';
-let selectedTypes=new Set(['image','pdf','other']);
+let selectedTypes=new Set(['image','pdf','audio','other']);
+let audioShuffle=false,audioRepeatMode='off';
 const BATCH=36,urls=new Set();
 let deferredInstallPrompt=null;
 
@@ -62,7 +65,8 @@ function loadFiles(files,restore=false){
     const relativeFolder=parts.length>2?parts.slice(1,-1).join('/'):'';
     const folder=relativeFolder?relativeFolder.replaceAll('/',' / '):root;
     const url=URL.createObjectURL(file);urls.add(url);
-    const type=(file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf'))?'pdf':file.type.startsWith('image/')?'image':'other';
+    const audioFile=file.type.startsWith('audio/')||/\.(mp3|m4a|aac|flac|wav|wave|ogg|oga|opus)$/i.test(file.name);
+    const type=(file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf'))?'pdf':file.type.startsWith('image/')?'image':audioFile?'audio':'other';
     return{file,url,index,name:file.name,path,folder,relativeFolder,root,size:file.size,type};
   });
   images.sort((a,b)=>a.path.localeCompare(b.path,undefined,{numeric:true,sensitivity:'base'}));
@@ -131,7 +135,7 @@ function renderMore(){
 
 function createTile(img,index){
   const button=document.createElement('button');button.className='tile';button.type='button';button.dataset.index=index;button.setAttribute('aria-label',`Open ${img.name}`);
-  if(img.type==='pdf'){button.classList.add('pdf-tile');const preview=document.createElement('span');preview.className='pdf-preview';preview.innerHTML='<b>PDF</b><span>Document</span>';button.append(preview)}else if(img.type==='image'){const pic=document.createElement('img');pic.src=img.url;pic.alt=img.name;pic.loading='lazy';pic.decoding='async';button.append(pic)}else{button.classList.add('file-tile');const preview=document.createElement('span');preview.className='file-preview';const badge=document.createElement('b');badge.textContent=getFileExtension(img.name);const kind=document.createElement('span');kind.textContent=getFileKind(img.file);preview.append(badge,kind);button.append(preview)}
+  if(img.type==='pdf'){button.classList.add('pdf-tile');const preview=document.createElement('span');preview.className='pdf-preview';preview.innerHTML='<b>PDF</b><span>Document</span>';button.append(preview)}else if(img.type==='image'){const pic=document.createElement('img');pic.src=img.url;pic.alt=img.name;pic.loading='lazy';pic.decoding='async';button.append(pic)}else if(img.type==='audio'){button.classList.add('audio-tile');const preview=document.createElement('span');preview.className='audio-preview';preview.innerHTML=`<b>♪</b><span>${escapeHtml(getFileExtension(img.name))} audio</span>`;button.append(preview)}else{button.classList.add('file-tile');const preview=document.createElement('span');preview.className='file-preview';const badge=document.createElement('b');badge.textContent=getFileExtension(img.name);const kind=document.createElement('span');kind.textContent=getFileKind(img.file);preview.append(badge,kind);button.append(preview)}
   const info=document.createElement('span');info.className='tile-info';info.textContent=img.name;button.append(info);return button;
 }
 
@@ -150,7 +154,7 @@ function renderFolderView(){
 function renderImageView(){
   galleryGrid.className='image-view';if(!visible.length)return;
   imageViewIndex=Math.max(0,Math.min(imageViewIndex,visible.length-1));const img=visible[imageViewIndex];
-  const media=img.type==='pdf'?`<span class="pdf-inline-preview"><b>PDF</b><span>${escapeHtml(img.name)}</span><small>Open document</small></span>`:img.type==='image'?`<img src="${img.url}" alt="${escapeHtml(img.name)}">`:`<span class="file-inline-preview"><b>${escapeHtml(getFileExtension(img.name))}</b><span>${escapeHtml(img.name)}</span><small>${escapeHtml(getFileKind(img.file))} · ${formatBytes(img.size)}</small></span>`;
+  const media=img.type==='pdf'?`<span class="pdf-inline-preview"><b>PDF</b><span>${escapeHtml(img.name)}</span><small>Open document</small></span>`:img.type==='image'?`<img src="${img.url}" alt="${escapeHtml(img.name)}">`:img.type==='audio'?`<span class="audio-inline-preview"><b>♪</b><span>${escapeHtml(img.name)}</span><small>${escapeHtml(getFileExtension(img.name))} audio · ${formatBytes(img.size)}</small></span>`:`<span class="file-inline-preview"><b>${escapeHtml(getFileExtension(img.name))}</b><span>${escapeHtml(img.name)}</span><small>${escapeHtml(getFileKind(img.file))} · ${formatBytes(img.size)}</small></span>`;
   galleryGrid.innerHTML=`<div class="image-stage"><button type="button" class="image-step" data-step="-1" aria-label="Previous file">‹</button><button type="button" class="image-focus" data-index="${imageViewIndex}" aria-label="Open ${escapeHtml(img.name)} fullscreen">${media}</button><button type="button" class="image-step" data-step="1" aria-label="Next file">›</button></div><div class="image-details"><strong>${escapeHtml(img.name)}</strong><span>${escapeHtml(img.folder)} · ${imageViewIndex+1} of ${visible.length}</span></div>`;
 }
 
@@ -172,15 +176,39 @@ function openLightbox(index){currentIndex=index;lightbox.showModal();document.bo
 async function updateLightbox(){
   const item=visible[currentIndex];if(!item)return;const image=document.querySelector('#lightboxImage'),fileViewer=document.querySelector('#fileViewer');
   lightbox.classList.toggle('viewing-pdf',item.type==='pdf');
+  lightbox.classList.toggle('viewing-audio',item.type==='audio');
   hideMediaName();
   cancelPdfRenders();if(pdfDocument){pdfDocument.destroy();pdfDocument=null}
-  if(item.type==='pdf'){image.hidden=true;image.removeAttribute('src');fileViewer.hidden=true;pdfViewer.hidden=false;await loadPdf(item)}else if(item.type==='image'){pdfViewer.hidden=true;fileViewer.hidden=true;image.hidden=false;image.src=item.url;image.alt=item.name}else{pdfViewer.hidden=true;image.hidden=true;image.removeAttribute('src');fileViewer.hidden=false;document.querySelector('#fileViewerIcon').textContent=getFileExtension(item.name);document.querySelector('#fileViewerName').textContent=item.name;document.querySelector('#fileViewerMeta').textContent=`${getFileKind(item.file)} · ${formatBytes(item.size)}`;const open=document.querySelector('#fileOpen'),download=document.querySelector('#fileDownload');open.href=item.url;download.href=item.url;download.download=item.name}
+  if(item.type!=='audio'){audioElement.pause();audioPlayer.hidden=true}
+  if(item.type==='pdf'){image.hidden=true;image.removeAttribute('src');fileViewer.hidden=true;pdfViewer.hidden=false;await loadPdf(item)}else if(item.type==='image'){pdfViewer.hidden=true;fileViewer.hidden=true;image.hidden=false;image.src=item.url;image.alt=item.name}else if(item.type==='audio'){pdfViewer.hidden=true;fileViewer.hidden=true;image.hidden=true;image.removeAttribute('src');audioPlayer.hidden=false;loadAudio(item)}else{pdfViewer.hidden=true;image.hidden=true;image.removeAttribute('src');fileViewer.hidden=false;document.querySelector('#fileViewerIcon').textContent=getFileExtension(item.name);document.querySelector('#fileViewerName').textContent=item.name;document.querySelector('#fileViewerMeta').textContent=`${getFileKind(item.file)} · ${formatBytes(item.size)}`;const open=document.querySelector('#fileOpen'),download=document.querySelector('#fileDownload');open.href=item.url;download.href=item.url;download.download=item.name}
   document.querySelector('#lightboxName').textContent=item.name;document.querySelector('#lightboxPath').textContent=item.path;document.querySelector('#lightboxCaption').textContent=`${currentIndex+1} of ${visible.length}`;
 }
 function showMediaName(){const item=visible[currentIndex],overlay=document.querySelector('#mediaNameOverlay');if(!item)return;clearTimeout(mediaNameTimer);overlay.textContent=item.name;overlay.classList.add('visible');mediaNameTimer=setTimeout(hideMediaName,2800)}
 function hideMediaName(){clearTimeout(mediaNameTimer);document.querySelector('#mediaNameOverlay').classList.remove('visible')}
 document.querySelector('#lightboxImage').addEventListener('click',showMediaName);
 document.querySelector('#pdfCanvasWrap').addEventListener('click',event=>{if(!event.target.closest('button,input,a')){showMediaName();showPdfPageIndicator()}});
+
+function audioTrackTitle(name){return name.replace(/\.[^.]+$/,'').replaceAll(/[_-]+/g,' ').trim()||name}
+function loadAudio(item){
+  document.querySelector('#audioTitle').textContent=audioTrackTitle(item.name);document.querySelector('#audioMeta').textContent=`${getFileExtension(item.name)} · ${formatBytes(item.size)} · ${item.folder}`;document.querySelector('#audioDownload').href=item.url;document.querySelector('#audioDownload').download=item.name;document.querySelector('#audioError').hidden=true;document.querySelector('#audioSeek').value=0;document.querySelector('#audioElapsed').textContent='0:00';document.querySelector('#audioDuration').textContent='0:00';
+  if(audioElement.src!==item.url){audioElement.src=item.url;audioElement.load()}audioElement.playbackRate=Number(document.querySelector('#audioSpeed').value);audioElement.volume=Number(document.querySelector('#audioVolume').value);audioElement.play().catch(()=>{document.querySelector('#audioError').hidden=false;updateAudioPlayButton()});
+  if('mediaSession' in navigator&&'MediaMetadata' in window){navigator.mediaSession.metadata=new MediaMetadata({title:audioTrackTitle(item.name),artist:item.folder||'Luma',album:item.root||'Local files'});navigator.mediaSession.playbackState='playing'}
+}
+function formatTime(seconds){if(!Number.isFinite(seconds)||seconds<0)return '0:00';const whole=Math.floor(seconds),hours=Math.floor(whole/3600),minutes=Math.floor(whole%3600/60),secs=String(whole%60).padStart(2,'0');return hours?`${hours}:${String(minutes).padStart(2,'0')}:${secs}`:`${minutes}:${secs}`}
+function updateAudioPlayButton(){const button=document.querySelector('#audioPlay'),playing=!audioElement.paused&&!audioElement.ended;button.textContent=playing?'❚❚':'▶';button.setAttribute('aria-label',playing?'Pause':'Play');audioPlayer.classList.toggle('audio-element-playing',playing);if('mediaSession' in navigator)navigator.mediaSession.playbackState=playing?'playing':'paused'}
+function audioIndexes(){return visible.map((item,index)=>item.type==='audio'?index:-1).filter(index=>index>=0)}
+function moveAudio(direction){
+  const indexes=audioIndexes();if(!indexes.length)return;let target;
+  if(audioShuffle&&indexes.length>1){const choices=indexes.filter(index=>index!==currentIndex);target=choices[Math.floor(Math.random()*choices.length)]}else{const position=indexes.indexOf(currentIndex),next=position+direction;if(audioRepeatMode==='off'&&(next<0||next>=indexes.length)){audioElement.pause();audioElement.currentTime=0;return}target=indexes[(next+indexes.length)%indexes.length]}
+  currentIndex=target;updateLightbox();
+}
+document.querySelector('#audioPlay').addEventListener('click',()=>{if(audioElement.paused)audioElement.play().catch(()=>document.querySelector('#audioError').hidden=false);else audioElement.pause()});
+document.querySelector('#audioPrevious').addEventListener('click',()=>{if(audioElement.currentTime>3)audioElement.currentTime=0;else moveAudio(-1)});document.querySelector('#audioNext').addEventListener('click',()=>moveAudio(1));
+document.querySelector('#audioShuffle').addEventListener('click',event=>{audioShuffle=!audioShuffle;event.currentTarget.classList.toggle('active',audioShuffle);event.currentTarget.setAttribute('aria-pressed',String(audioShuffle))});
+document.querySelector('#audioRepeat').addEventListener('click',event=>{audioRepeatMode=audioRepeatMode==='off'?'all':audioRepeatMode==='all'?'one':'off';event.currentTarget.classList.toggle('active',audioRepeatMode!=='off');event.currentTarget.textContent=audioRepeatMode==='one'?'↻¹':'↻';event.currentTarget.title=audioRepeatMode==='off'?'Repeat off':audioRepeatMode==='all'?'Repeat all':'Repeat one'});
+document.querySelector('#audioSeek').addEventListener('input',event=>{if(Number.isFinite(audioElement.duration))audioElement.currentTime=Number(event.currentTarget.value)/100*audioElement.duration});document.querySelector('#audioVolume').addEventListener('input',event=>audioElement.volume=Number(event.currentTarget.value));document.querySelector('#audioSpeed').addEventListener('change',event=>audioElement.playbackRate=Number(event.currentTarget.value));
+audioElement.addEventListener('play',updateAudioPlayButton);audioElement.addEventListener('pause',updateAudioPlayButton);audioElement.addEventListener('loadedmetadata',()=>{document.querySelector('#audioDuration').textContent=formatTime(audioElement.duration)});audioElement.addEventListener('timeupdate',()=>{document.querySelector('#audioElapsed').textContent=formatTime(audioElement.currentTime);document.querySelector('#audioSeek').value=audioElement.duration?audioElement.currentTime/audioElement.duration*100:0;if('mediaSession' in navigator&&Number.isFinite(audioElement.duration)&&audioElement.duration>0)try{navigator.mediaSession.setPositionState({duration:audioElement.duration,playbackRate:audioElement.playbackRate,position:Math.min(audioElement.currentTime,audioElement.duration)})}catch{}});audioElement.addEventListener('error',()=>{document.querySelector('#audioError').hidden=false;updateAudioPlayButton()});audioElement.addEventListener('ended',()=>{if(audioRepeatMode==='one'){audioElement.currentTime=0;audioElement.play()}else moveAudio(1)});
+if('mediaSession' in navigator){[['play',()=>audioElement.play()],['pause',()=>audioElement.pause()],['previoustrack',()=>moveAudio(-1)],['nexttrack',()=>moveAudio(1)],['seekbackward',details=>audioElement.currentTime=Math.max(0,audioElement.currentTime-(details.seekOffset||10))],['seekforward',details=>audioElement.currentTime=Math.min(audioElement.duration||0,audioElement.currentTime+(details.seekOffset||10))],['seekto',details=>{if(details.seekTime!=null)audioElement.currentTime=details.seekTime}]].forEach(([action,handler])=>{try{navigator.mediaSession.setActionHandler(action,handler)}catch{}})}
 
 async function getPdfJs(){
   if(!pdfjsPromise)pdfjsPromise=Promise.resolve().then(()=>{const lib=window.pdfjsLib;if(!lib)throw new Error('PDF.js failed to load');lib.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.js',location.href).href;return lib});
