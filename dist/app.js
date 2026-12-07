@@ -218,7 +218,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=46',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=47',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -312,6 +312,7 @@ function configureTypeFilter(){
 }
 document.querySelector('#typeFilter').addEventListener('click',event=>{const button=event.target.closest('[data-type-filter]');if(!button)return;const type=button.dataset.typeFilter;if(selectedTypes.has(type)){if(selectedTypes.size===1)return;selectedTypes.delete(type)}else selectedTypes.add(type);button.classList.toggle('active',selectedTypes.has(type));button.setAttribute('aria-pressed',String(selectedTypes.has(type)));applyFilter()});
 function applyFilter(){
+  durationObserver.disconnect();
   const sectionTitles = {image: 'Images', video: 'Videos', audio: 'Music', files: 'Files'};
   const folderTitle = structureMode === 'browse' ? browsePath.split('/').pop() : selectedFolder === '__all' ? '' : selectedFolder;
   document.querySelector('#galleryTitle').textContent = sectionTitles[librarySection] || folderTitle || 'All files';
@@ -349,11 +350,89 @@ function renderMore(){
   rendered=Math.min(rendered+BATCH,visible.length);galleryGrid.append(fragment);sentinel.hidden=rendered>=visible.length;
 }
 
+const durationRows = new WeakMap();
+const mediaDurations = new WeakMap();
+let pendingDuration = Promise.resolve();
+const durationObserver = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    const rowButton = entry.target;
+    durationObserver.unobserve(rowButton);
+    pendingDuration = pendingDuration.then(async () => {
+      const {label, item} = durationRows.get(rowButton);
+      if (!label.isConnected) return;
+      const duration = await readMediaDuration(item);
+      if (label.isConnected && duration) label.textContent = ` · ${duration}`;
+    });
+  }
+});
+
+function readMediaDuration(item) {
+  if (!mediaDurations.has(item)) {
+    mediaDurations.set(item, new Promise(resolve => {
+      const media = document.createElement(item.type);
+      const finish = duration => {
+        clearTimeout(timer);
+        media.onloadedmetadata = media.onerror = null;
+        media.removeAttribute('src');
+        media.load();
+        resolve(Number.isFinite(duration) && duration > 0 ? formatTime(duration) : '');
+      };
+      const timer = setTimeout(() => finish(0), 2500);
+      media.preload = 'metadata';
+      media.onloadedmetadata = () => finish(media.duration);
+      media.onerror = () => finish(0);
+      media.src = item.url;
+    }));
+  }
+  return mediaDurations.get(item);
+}
+
 function createTile(img,index){
   const button=document.createElement('button');button.className='tile';button.type='button';button.dataset.index=index;button.setAttribute('aria-label',`Open ${img.name}`);
   if(img.type==='pdf'){button.classList.add('pdf-tile');const preview=document.createElement('span');preview.className='pdf-preview';preview.innerHTML='<b>PDF</b><span>Document</span>';button.append(preview)}else if(img.type==='image'){const pic=document.createElement('img');pic.src=img.thumbUrl||img.url;pic.alt=img.name;pic.loading='lazy';pic.decoding='async';button.append(pic)}else if(img.type==='audio'){button.classList.add('audio-tile');const preview=document.createElement('span');preview.className='audio-preview';preview.innerHTML=`<b>♪</b><span>${escapeHtml(getFileExtension(img.name))} audio</span>`;button.append(preview)}else{button.classList.add('file-tile');const preview=document.createElement('span');preview.className='file-preview';const badge=document.createElement('b');badge.textContent=getFileExtension(img.name);const kind=document.createElement('span');kind.textContent=getFileKind(img.file);preview.append(badge,kind);button.append(preview)}
-  const info=document.createElement('span');info.className='tile-info';info.textContent=img.name;const details=document.createElement('small');details.textContent=`${img.folder} · ${getFileExtension(img.name)} · ${formatBytes(img.size)}`;info.append(details);button.append(info);return button;
+  const info=document.createElement('span');info.className='tile-info';info.textContent=img.name;const details=document.createElement('small');details.textContent=`${img.folder} · ${getFileExtension(img.name)} · ${formatBytes(img.size)}`;info.append(details);button.append(info);
+  if (gridSize !== 'list' || viewMode !== 'grid') return button;
+  if (img.type === 'audio' || img.type === 'video') {
+    const duration = document.createElement('span');
+    details.append(duration);
+    durationRows.set(button, {label: duration, item: img});
+    durationObserver.observe(button);
+  }
+  const row = document.createElement('div');
+  row.className = 'list-file-row';
+  const actions = document.createElement('button');
+  actions.type = 'button';
+  actions.className = 'icon-button file-row-actions';
+  actions.textContent = '⋮';
+  actions.setAttribute('aria-label', `Actions for ${img.name}`);
+  actions.setAttribute('aria-haspopup', 'dialog');
+  actions.addEventListener('click', () => showFileActions(img));
+  row.append(button, actions);
+  return row;
 }
+
+const fileActions = document.querySelector('#fileActions');
+let actionFile;
+function showFileActions(item) {
+  actionFile = item;
+  document.querySelector('#actionFileName').textContent = item.name;
+  document.querySelector('#actionFileDetails').textContent = `${item.path} · ${getFileExtension(item.name)} · ${formatBytes(item.size)}`;
+  document.querySelector('#fileActionStatus').textContent = '';
+  fileActions.showModal();
+}
+document.querySelector('#actionOpenFile').onclick = () => {
+  const index = visible.indexOf(actionFile);
+  fileActions.close();
+  if (index >= 0) openLightbox(index);
+};
+document.querySelector('#actionCopyPath').onclick = async () => {
+  const status = document.querySelector('#fileActionStatus');
+  try {
+    await navigator.clipboard.writeText(actionFile.path);
+    status.textContent = 'Relative path copied.';
+  } catch { status.textContent = 'Could not copy the path.'; }
+};
 
 function renderFolderView(){
   galleryGrid.className='folder-view';
@@ -554,7 +633,13 @@ function move(direction){currentIndex=(currentIndex+direction+visible.length)%vi
 document.querySelector('#prevButton').addEventListener('click',()=>move(-1));document.querySelector('#nextButton').addEventListener('click',()=>move(1));
 document.querySelector('#closeLightbox').addEventListener('click',()=>lightbox.close());lightbox.addEventListener('close',()=>{hideMediaName();hidePdfPageIndicator();document.body.style.overflow='';cancelPdfRenders();if(pdfDocument){pdfDocument.destroy();pdfDocument=null}});
 document.addEventListener('keydown',e=>{if(!lightbox.open)return;if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)});
-document.querySelector('.segmented').addEventListener('click',e=>{const button=e.target.closest('[data-size]');if(button)setGridSize(button.dataset.size)});
+document.querySelector('.segmented').addEventListener('click', event => {
+  const button = event.target.closest('[data-size]');
+  if (!button) return;
+  const listChanged = (gridSize === 'list') !== (button.dataset.size === 'list');
+  setGridSize(button.dataset.size);
+  if (listChanged) applyFilter();
+});
 document.querySelector('.view-switch').addEventListener('click',e=>{const button=e.target.closest('[data-view]');if(button)setViewMode(button.dataset.view)});
 document.querySelector('#structureSwitch').addEventListener('click',e=>{const button=e.target.closest('[data-structure]');if(button)setStructureMode(button.dataset.structure)});
 document.querySelector('#folderUp').addEventListener('click',()=>{if(!browsePath)return;browsePath=browsePath.split('/').slice(0,-1).join('/');document.querySelector('#searchInput').value='';configureTypeFilter();applyFilter()});
@@ -923,4 +1008,13 @@ if ('caches' in window) {
     if (keys.some(key => /^luma-v\d+$/.test(key))) offlineStatus.textContent = 'App files are cached for offline use.';
   }).catch(() => {});
 }
+document.querySelector('#resetPreferences').onclick = () => {
+  if (!confirm('Restore default viewer, player, and library preferences?')) return;
+  const preferences = new Set(['lumaFolder', 'lumaView', 'lumaStructure', 'lumaGridSize',
+    'lumaVideoSpeed', 'lumaVideoResume', 'fitPdfOnOpen', 'containImages']);
+  for (const key of Object.keys(localStorage)) {
+    if (preferences.has(key) || /^luma(?:Sort|Layout|Setting):/.test(key)) localStorage.removeItem(key);
+  }
+  location.reload();
+};
 restoreSavedFolder();

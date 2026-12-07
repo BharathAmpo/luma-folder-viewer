@@ -12,8 +12,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=46">
-  <link rel="stylesheet" href="library.css?v=46">
+  <link rel="stylesheet" href="styles.css?v=47">
+  <link rel="stylesheet" href="library.css?v=47">
 </head>
 <body>
   <div class="app-shell">
@@ -150,6 +150,7 @@
       <button id="restoreMoreFolders" type="button" hidden>Reconnect saved folder</button>
       <p id="cacheStatus" role="status"></p>
       <p id="offlineStatus" role="status"></p>
+      <button id="resetPreferences" type="button">Reset preferences</button>
     </fieldset>
     <fieldset class="settings-group">
       <legend>Image viewer</legend>
@@ -174,6 +175,15 @@
     </fieldset>
   </dialog>
 
+  <dialog class="library-options" id="fileActions" aria-labelledby="fileActionsTitle">
+    <form method="dialog"><button type="submit">Done</button></form>
+    <h2 id="fileActionsTitle">File actions</h2>
+    <p id="actionFileName"></p>
+    <p id="actionFileDetails"></p>
+    <button id="actionOpenFile" type="button">Open file</button>
+    <button id="actionCopyPath" type="button">Copy relative path</button>
+    <p id="fileActionStatus" role="status"></p>
+  </dialog>
   <dialog class="lightbox" id="lightbox">
     <div class="lightbox-bar">
       <div><strong id="lightboxName"></strong><span id="lightboxPath"></span></div>
@@ -273,7 +283,7 @@
     <h2>Install Luma</h2>
     <div id="installInstructions"></div>
   </dialog>
-  <script src="vendor/pdf.min.js?v=46"></script>
-  <script src="app.js?v=46"></script>
+  <script src="vendor/pdf.min.js?v=47"></script>
+  <script src="app.js?v=47"></script>
 </body>
 </html>

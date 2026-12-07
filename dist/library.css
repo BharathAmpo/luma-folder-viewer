@@ -150,6 +150,11 @@
   font-weight: 650;
 }
 .size-list .tile-info small { display: block; margin-top: 3px; color: var(--muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+.list-file-row { position: relative; min-width: 0; }
+.list-file-row .tile { width: 100%; padding-inline-end: 55px; }
+.list-file-row .file-row-actions { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); }
+#actionFileName, #actionFileDetails { overflow-wrap: anywhere; }
+#fileActions > button, #resetPreferences { border: 1px solid var(--line); }
 .local-video { width: min(100%, 1200px); max-height: 85dvh; }
 .contain-images .gallery-grid .tile img { object-fit: contain; }
 .lightbox.viewing-video figure { grid-template-rows: minmax(0, 1fr) auto auto; }
