@@ -136,7 +136,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=39',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=40',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -366,12 +366,10 @@ function formatTime(seconds){if(!Number.isFinite(seconds)||seconds<0)return '0:0
 function updateAudioPlayButton(){const button=document.querySelector('#audioPlay'),playing=!audioElement.paused&&!audioElement.ended;button.textContent=playing?'❚❚':'▶';button.setAttribute('aria-label',playing?'Pause':'Play');audioPlayer.classList.toggle('audio-element-playing',playing);if('mediaSession' in navigator)navigator.mediaSession.playbackState=playing?'playing':'paused'}
 function moveAudio(direction){
   const current=currentTrack;if(direction<0){const previous=audioHistory.pop();if(!previous){audioElement.currentTime=0;return}if(current?.type==='audio')audioQueue.unshift(current.path);playAudioPath(previous,{remember:false});return}
-  if(!audioQueue.length&&audioRepeatMode==='all'){const paths=audioPaths().filter(path=>path!==current?.path);audioQueue=audioOrder==='shuffle'?shuffled(paths):paths}
   const next=audioQueue[0];if(!next){if(audioElement.ended)stopMusic();else audioElement.pause();return}playAudioPath(next);
 }
 document.querySelector('#audioPlay').addEventListener('click',()=>{if(audioElement.paused)audioElement.play().catch(()=>document.querySelector('#audioError').hidden=false);else audioElement.pause()});
 document.querySelector('#audioPrevious').addEventListener('click',()=>{if(audioElement.currentTime>3)audioElement.currentTime=0;else moveAudio(-1)});document.querySelector('#audioNext').addEventListener('click',()=>moveAudio(1));
-document.querySelector('#audioOrder').addEventListener('change',event=>{audioOrder=event.currentTarget.value;document.querySelector('#audioShuffleButton').setAttribute('aria-pressed',String(audioOrder==='shuffle'));const current=currentTrack;const remaining=audioPaths().filter(path=>path!==current?.path&&audioQueue.includes(path));audioQueue=audioOrder==='shuffle'?shuffled(remaining):remaining;renderAudioQueue()});
 function scrollQueueToCurrent() {
   const contents = document.querySelector('#audioQueueContents');
   const current = document.querySelector('#queueCurrent');
@@ -389,9 +387,12 @@ document.querySelector('#audioQueueClose').addEventListener('click', () => {
   document.querySelector('#audioQueueToggle').focus();
 });
 document.querySelector('#audioShuffleButton').addEventListener('click', event => {
-  const order = document.querySelector('#audioOrder');
-  order.value = order.value === 'shuffle' ? 'ordered' : 'shuffle';
-  order.dispatchEvent(new Event('change'));
+  audioOrder = audioOrder === 'shuffle' ? 'ordered' : 'shuffle';
+  const enabled = audioOrder === 'shuffle';
+  event.currentTarget.setAttribute('aria-pressed', String(enabled));
+  const remaining = audioPaths().filter(path => audioQueue.includes(path));
+  audioQueue = enabled ? shuffled(remaining) : remaining;
+  renderAudioQueue();
 });
 document.querySelector('#audioSettingsToggle').addEventListener('click', event => {
   const settings = document.querySelector('#audioSettings');
@@ -399,7 +400,15 @@ document.querySelector('#audioSettingsToggle').addEventListener('click', event =
   event.currentTarget.setAttribute('aria-expanded', String(!settings.hidden));
 });
 document.querySelector('#audioQueue').addEventListener('click',event=>{const action=event.target.closest('[data-queue-action]');if(!action)return;const path=action.closest('[data-queue-path]')?.dataset.queuePath;if(!path)return;if(action.dataset.queueAction==='play-now')playAudioPath(path);else if(action.dataset.queueAction==='play-next'){audioHistory=audioHistory.filter(entry=>entry!==path);audioQueue=audioQueue.filter(entry=>entry!==path);audioQueue.unshift(path);renderAudioQueue()}else if(action.dataset.queueAction==='remove'){audioHistory=audioHistory.filter(entry=>entry!==path);audioQueue=audioQueue.filter(entry=>entry!==path);renderAudioQueue()}else if(action.dataset.queueAction==='restart'){audioElement.currentTime=0;audioElement.play()}document.querySelectorAll('.audio-queue-menu[open]').forEach(menu=>menu.removeAttribute('open'))});
-document.querySelector('#audioRepeat').addEventListener('click',event=>{audioRepeatMode=audioRepeatMode==='off'?'all':audioRepeatMode==='all'?'one':'off';event.currentTarget.classList.toggle('active',audioRepeatMode!=='off');event.currentTarget.textContent=audioRepeatMode==='one'?'↻¹':'↻';event.currentTarget.title=audioRepeatMode==='off'?'Repeat off':audioRepeatMode==='all'?'Repeat all':'Repeat one';event.currentTarget.setAttribute('aria-label',event.currentTarget.title)});
+document.querySelector('#audioRepeat').addEventListener('click', event => {
+  const enabled = audioRepeatMode === 'off';
+  audioRepeatMode = enabled ? 'one' : 'off';
+  const button = event.currentTarget;
+  button.setAttribute('aria-pressed', String(enabled));
+  button.title = enabled ? 'Repeat one' : 'Repeat off';
+  button.setAttribute('aria-label', button.title);
+  button.querySelector('small').hidden = !enabled;
+});
 document.querySelector('#audioSeek').addEventListener('input',event=>{if(Number.isFinite(audioElement.duration))audioElement.currentTime=Number(event.currentTarget.value)/100*audioElement.duration});document.querySelector('#audioVolume').addEventListener('input',event=>audioElement.volume=Number(event.currentTarget.value));document.querySelector('#audioSpeed').addEventListener('change',event=>audioElement.playbackRate=Number(event.currentTarget.value));
 audioElement.addEventListener('play',updateAudioPlayButton);audioElement.addEventListener('pause',updateAudioPlayButton);audioElement.addEventListener('loadedmetadata',()=>{document.querySelector('#audioDuration').textContent=formatTime(audioElement.duration)});audioElement.addEventListener('timeupdate',()=>{document.querySelector('#audioElapsed').textContent=formatTime(audioElement.currentTime);document.querySelector('#audioSeek').value=audioElement.duration?audioElement.currentTime/audioElement.duration*100:0;if('mediaSession' in navigator&&Number.isFinite(audioElement.duration)&&audioElement.duration>0)try{navigator.mediaSession.setPositionState({duration:audioElement.duration,playbackRate:audioElement.playbackRate,position:Math.min(audioElement.currentTime,audioElement.duration)})}catch{}});audioElement.addEventListener('error',()=>{document.querySelector('#audioError').hidden=false;updateAudioPlayButton()});audioElement.addEventListener('ended',()=>{if(audioRepeatMode==='one'){audioElement.currentTime=0;audioElement.play()}else moveAudio(1)});
 if('mediaSession' in navigator){[['play',()=>audioElement.play()],['pause',()=>audioElement.pause()],['previoustrack',()=>moveAudio(-1)],['nexttrack',()=>moveAudio(1)],['seekbackward',details=>audioElement.currentTime=Math.max(0,audioElement.currentTime-(details.seekOffset||10))],['seekforward',details=>audioElement.currentTime=Math.min(audioElement.duration||0,audioElement.currentTime+(details.seekOffset||10))],['seekto',details=>{if(details.seekTime!=null)audioElement.currentTime=details.seekTime}]].forEach(([action,handler])=>{try{navigator.mediaSession.setActionHandler(action,handler)}catch{}})}

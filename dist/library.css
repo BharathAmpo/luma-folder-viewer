@@ -194,6 +194,8 @@
 .audio-details summary { list-style: none; cursor: pointer; padding: 8px; }
 .audio-details span { display: block; max-width: 190px; background: #151914; padding: 10px; border-radius: 10px; overflow-wrap: anywhere; }
 .audio-tools button { min-width: 44px; min-height: 44px; }
+#audioShuffleButton, #audioRepeat { position: relative; display: grid; place-items: center; padding: 0; }
+#audioRepeat small { position: absolute; bottom: 3px; right: 5px; font-weight: 800; }
 .audio-tools button[aria-pressed="true"], .audio-tools button.active { color: var(--accent); }
 #audioQueueCount[hidden], #audioSettings[hidden], #audioQueue[hidden] { display: none; }
 #audioQueue {
