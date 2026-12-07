@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=26">
+  <link rel="stylesheet" href="styles.css?v=27">
 </head>
 <body>
   <div class="app-shell">
@@ -109,17 +109,21 @@
         <div class="audio-track-info"><p>Now playing</p><h2 id="audioTitle"></h2><span id="audioMeta"></span></div>
         <div class="audio-progress-row"><span id="audioElapsed">0:00</span><input id="audioSeek" type="range" min="0" max="100" value="0" step="0.1" aria-label="Track position"><span id="audioDuration">0:00</span></div>
         <div class="audio-main-controls">
-          <button id="audioShuffle" type="button" aria-label="Toggle shuffle" title="Shuffle">⇄</button>
           <button id="audioPrevious" type="button" aria-label="Previous audio">‹</button>
           <button class="audio-play" id="audioPlay" type="button" aria-label="Play">▶</button>
           <button id="audioNext" type="button" aria-label="Next audio">›</button>
           <button id="audioRepeat" type="button" aria-label="Change repeat mode" title="Repeat off">↻</button>
         </div>
         <div class="audio-secondary-controls">
+          <label>Order <select id="audioOrder" aria-label="Playback order"><option value="ordered">In order</option><option value="shuffle">Shuffle</option></select></label>
           <label>Speed <select id="audioSpeed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
           <label class="audio-volume">Volume <input id="audioVolume" type="range" min="0" max="1" value="1" step="0.02" aria-label="Volume"></label>
-          <a id="audioDownload">Download</a>
+          <button class="audio-queue-toggle" id="audioQueueToggle" type="button" aria-expanded="true">Queue <span id="audioQueueCount">0</span></button>
         </div>
+        <section class="audio-queue" id="audioQueue" aria-label="Playback queue">
+          <div class="audio-queue-heading"><strong>Listening queue</strong><span>Played and coming next</span></div>
+          <div id="audioQueueContents"></div>
+        </section>
         <p class="audio-error" id="audioError" hidden>This audio format could not be played by your browser.</p>
       </div>
       <div class="file-viewer" id="fileViewer" hidden>
@@ -163,7 +167,7 @@
     <h2>Install Luma</h2>
     <div id="installInstructions"></div>
   </dialog>
-  <script src="vendor/pdf.min.js?v=26"></script>
-  <script src="app.js?v=26"></script>
+  <script src="vendor/pdf.min.js?v=27"></script>
+  <script src="app.js?v=27"></script>
 </body>
 </html>

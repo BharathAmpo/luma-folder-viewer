@@ -1,5 +1,5 @@
-const CACHE='luma-v26';
-const ASSETS=['./','./index.html','./styles.css?v=26','./app.js?v=26','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./vendor/pdf.min.js?v=26','./vendor/pdf.worker.min.js'];
+const CACHE='luma-v27';
+const ASSETS=['./','./index.html','./styles.css?v=27','./app.js?v=27','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./vendor/pdf.min.js?v=27','./vendor/pdf.worker.min.js'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{if(event.request.method!=='GET')return;event.respondWith(fetch(event.request).then(response=>{if(response.ok&&new URL(event.request.url).origin===self.location.origin){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(event.request,copy))}return response}).catch(()=>caches.match(event.request).then(cached=>cached||event.request.mode==='navigate'&&caches.match('./index.html'))))});
