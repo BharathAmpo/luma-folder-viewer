@@ -187,6 +187,16 @@
 #videoTime { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; }
 .video-player:fullscreen { width: 100%; max-height: none; height: 100%; border: 0; border-radius: 0; background: #08080d; }
 .lightbox.viewing-video .video-player:fullscreen .local-video { flex: 1; max-height: none; }
+.video-player:fullscreen #videoTitle { display: none; }
+.video-player:fullscreen .video-controls:not([hidden]) {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 32px max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, #08080de8 45%);
+  transition: opacity 180ms ease;
+}
+.video-player:fullscreen.video-controls-hidden .video-controls { opacity: 0; pointer-events: none; }
+.lightbox.viewing-video .video-player:fullscreen.video-controls-hidden .local-video { cursor: none; }
 @media (max-width: 760px) {
   .lightbox.viewing-video figure { inset: 62px 8px 92px; }
   .video-toolbar button { font-size: 13px; }

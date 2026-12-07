@@ -220,7 +220,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=51',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=52',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -982,7 +982,11 @@ function skipVideo(seconds) {
     localVideo.currentTime = Math.max(0, Math.min(localVideo.duration, localVideo.currentTime + seconds));
   }
 }
-localVideo.addEventListener('click', () => { if (!localVideo.controls) videoPlay.click(); });
+localVideo.addEventListener('click', () => {
+  if (localVideo.controls) return;
+  if (document.fullscreenElement === videoPlayer) revealVideoControls();
+  else videoPlay.click();
+});
 document.querySelector('#videoBack').onclick = () => skipVideo(-10);
 document.querySelector('#videoForward').onclick = () => skipVideo(10);
 document.querySelector('#videoMute').onclick = () => { localVideo.muted = !localVideo.muted; };
@@ -992,6 +996,25 @@ localVideo.addEventListener('volumechange', () => {
   button.setAttribute('aria-pressed', String(localVideo.muted));
 });
 videoSpeed.onchange = () => { localVideo.playbackRate = Number(videoSpeed.value); };
+const videoPlayer = document.querySelector('#videoPlayer');
+let fullscreenControlsTimer;
+
+function revealVideoControls() {
+  if (document.fullscreenElement !== videoPlayer) return;
+  videoPlayer.classList.remove('video-controls-hidden');
+  videoControls.inert = false;
+  clearTimeout(fullscreenControlsTimer);
+  fullscreenControlsTimer = setTimeout(() => {
+    if (videoControls.contains(document.activeElement) && document.activeElement.matches(':focus-visible')) return;
+    videoPlayer.classList.add('video-controls-hidden');
+    videoControls.inert = true;
+  }, 3000);
+}
+for (const event of ['pointermove', 'pointerdown', 'input', 'change', 'focusout']) {
+  videoPlayer.addEventListener(event, revealVideoControls);
+}
+document.addEventListener('keydown', revealVideoControls);
+
 document.querySelector('#videoFullscreen').onclick = async () => {
   try {
     const player = document.querySelector('#videoPlayer');
@@ -1002,8 +1025,12 @@ document.querySelector('#videoFullscreen').onclick = async () => {
   } catch { videoStatus.textContent = 'Fullscreen is unavailable on this device.'; }
 };
 document.addEventListener('fullscreenchange', () => {
+  clearTimeout(fullscreenControlsTimer);
+  videoPlayer.classList.remove('video-controls-hidden');
+  videoControls.inert = false;
   document.querySelector('#videoFullscreen').textContent =
     document.fullscreenElement?.id === 'videoPlayer' ? 'Exit fullscreen' : 'Fullscreen';
+  revealVideoControls();
 });
 document.querySelector('#videoCaptions').onclick = () => document.querySelector('#videoCaptionFile').click();
 document.querySelector('#videoCaptionFile').onchange = event => {
