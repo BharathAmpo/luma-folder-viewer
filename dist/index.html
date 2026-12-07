@@ -12,8 +12,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=49">
-  <link rel="stylesheet" href="library.css?v=49">
+  <link rel="stylesheet" href="styles.css?v=50">
+  <link rel="stylesheet" href="library.css?v=50">
 </head>
 <body>
   <div class="app-shell">
@@ -218,9 +218,12 @@
         <span id="videoStatus" role="status"></span>
       </div>
       </section>
-      <section id="videoDock" class="video-dock" hidden aria-label="Floating video player">
-        <button id="videoExpand" type="button">Expand</button>
-        <button id="videoStop" type="button">Close</button>
+      <section id="videoDock" class="mini-player" hidden aria-label="Video mini-player">
+        <div id="miniVideoPreview" aria-hidden="true"></div>
+        <button id="videoExpand" type="button" aria-label="Open video player"><strong id="miniVideoTitle"></strong></button>
+        <button id="miniVideoPlay" type="button" aria-label="Play video">▶</button>
+        <button id="videoStop" type="button" aria-label="Close video">×</button>
+        <progress id="miniVideoProgress" max="1" value="0" aria-label="Video progress"></progress>
       </section>
       <div class="audio-player" id="audioPlayer" hidden>
         <audio id="audioElement" preload="metadata"></audio>
@@ -296,7 +299,7 @@
     <h2>Install Luma</h2>
     <div id="installInstructions"></div>
   </dialog>
-  <script src="vendor/pdf.min.js?v=49"></script>
-  <script src="app.js?v=49"></script>
+  <script src="vendor/pdf.min.js?v=50"></script>
+  <script src="app.js?v=50"></script>
 </body>
 </html>

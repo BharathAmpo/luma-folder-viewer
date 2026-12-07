@@ -218,7 +218,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=49',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=50',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -738,7 +738,7 @@ document.querySelector('#clearPreviewCacheAction').addEventListener('click', asy
   }
 });
 lightbox.addEventListener('close', () => {
-  if (videoDock.hidden && document.pictureInPictureElement !== localVideo && localVideo.webkitPresentationMode !== 'picture-in-picture') localVideo.pause();
+  if (lightbox.classList.contains('viewing-video')) showVideoMiniPlayer();
 });
 const miniPlayer = document.querySelector('#miniPlayer');
 const miniPause = document.querySelector('#miniPause');
@@ -904,8 +904,8 @@ function clearVideoCaptions() {
 }
 
 function openLocalVideo(item) {
-  videoControls.before(localVideo);
-  videoDock.hidden = true;
+  moveVideo(document.querySelector('#videoPlayer'), videoControls);
+  setVideoDockVisible(false);
   localVideo.controls = false;
   document.querySelector('#videoTitle').textContent = item.name;
   if (activeVideo === item && localVideo.getAttribute('src')) return;
@@ -1003,6 +1003,52 @@ document.querySelector('#videoCaptionFile').onchange = event => {
   track.track.mode = 'showing';
 };
 document.body.append(videoDock);
+const miniVideoPreview = document.querySelector('#miniVideoPreview');
+const miniVideoPlay = document.querySelector('#miniVideoPlay');
+
+function moveVideo(parent, before = null) {
+  if (localVideo.parentNode === parent) return;
+  if (parent.moveBefore && localVideo.isConnected) {
+    parent.moveBefore(localVideo, before);
+  } else {
+    const wasPlaying = !localVideo.paused && !localVideo.ended;
+    parent.insertBefore(localVideo, before);
+    if (wasPlaying) localVideo.play().catch(() => {});
+  }
+}
+
+function setVideoDockVisible(visible) {
+  videoDock.hidden = !visible;
+  document.body.classList.toggle('has-video-mini', visible);
+}
+
+function showVideoMiniPlayer() {
+  if (!activeVideo || !localVideo.getAttribute('src') || document.pictureInPictureElement === localVideo ||
+      localVideo.webkitPresentationMode === 'picture-in-picture') return;
+  document.querySelector('#miniVideoTitle').textContent = activeVideo.name;
+  localVideo.hidden = false;
+  localVideo.controls = false;
+  moveVideo(miniVideoPreview);
+  setVideoDockVisible(true);
+  syncVideoMiniPlayer();
+}
+
+function syncVideoMiniPlayer() {
+  const playing = !localVideo.paused && !localVideo.ended;
+  miniVideoPlay.textContent = playing ? 'Ⅱ' : '▶';
+  miniVideoPlay.setAttribute('aria-label', playing ? 'Pause video' : 'Play video');
+  const progress = localVideo.currentTime / localVideo.duration;
+  document.querySelector('#miniVideoProgress').value = Number.isFinite(progress) ? progress : 0;
+}
+
+for (const event of ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata']) {
+  localVideo.addEventListener(event, syncVideoMiniPlayer);
+}
+miniVideoPlay.onclick = () => videoPlay.click();
+miniVideoPreview.onclick = () => document.querySelector('#videoExpand').click();
+for (const event of ['leavepictureinpicture', 'webkitpresentationmodechanged']) {
+  localVideo.addEventListener(event, () => { if (!lightbox.open) showVideoMiniPlayer(); });
+}
 document.querySelector('#videoPopup').onclick = async () => {
   try {
     if (document.pictureInPictureEnabled && localVideo.requestPictureInPicture) {
@@ -1016,9 +1062,7 @@ document.querySelector('#videoPopup').onclick = async () => {
       return;
     }
   } catch {}
-  videoDock.hidden = false;
-  localVideo.controls = true;
-  videoDock.prepend(localVideo);
+  showVideoMiniPlayer();
   lightbox.close();
 };
 document.querySelector('#videoExpand').onclick = () => {
@@ -1030,8 +1074,8 @@ document.querySelector('#videoExpand').onclick = () => {
 };
 document.querySelector('#videoStop').onclick = () => {
   localVideo.pause();
-  videoDock.hidden = true;
-  videoControls.before(localVideo);
+  setVideoDockVisible(false);
+  moveVideo(document.querySelector('#videoPlayer'), videoControls);
   localVideo.controls = false;
 };
 
