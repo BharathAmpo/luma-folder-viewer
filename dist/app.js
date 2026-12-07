@@ -136,7 +136,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=37',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=38',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -621,6 +621,8 @@ audioElement.addEventListener('emptied', endDialGesture);
 for (const event of ['timeupdate', 'loadedmetadata', 'emptied']) {
   audioElement.addEventListener(event, () => {
     dialTime.textContent = formatTime(audioElement.currentTime);
+    const progress = audioElement.currentTime / audioElement.duration;
+    audioDial.style.setProperty('--dial-angle', `${Number.isFinite(progress) ? Math.min(1, Math.max(0, progress)) * 360 : 0}deg`);
     document.querySelector('#audioSeek').setAttribute('aria-valuetext', `${dialTime.textContent} of ${formatTime(audioElement.duration)}`);
   });
 }

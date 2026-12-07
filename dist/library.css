@@ -150,6 +150,8 @@
 #folderLoadingActions button { border: 1px solid var(--line); }
 .audio-dial { position: relative; width: fit-content; margin: 0 auto 24px; touch-action: none; user-select: none; cursor: grab; }
 .audio-dial .audio-art { margin: 0; }
+.audio-dial-orbit { position: absolute; z-index: 2; inset: 0; transform: rotate(var(--dial-angle, 0deg)); pointer-events: none; }
+.audio-dial-orbit span { position: absolute; top: 4px; left: 50%; translate: -50% -50%; width: 11px; height: 11px; border-radius: 50%; background: var(--secondary); box-shadow: 0 0 8px #67e8f980; }
 .audio-dial:focus-within { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 50%; }
 .audio-dial output, .audio-dial > strong { position: absolute; z-index: 2; left: 50%; transform: translateX(-50%); padding: 4px 9px; border-radius: 20px; background: #111e; color: white; pointer-events: none; font-variant-numeric: tabular-nums; }
 .audio-dial output { bottom: 18%; }
