@@ -11,6 +11,7 @@ let pdfjsPromise,pdfDocument=null,pdfPageNumber=1,pdfScale=1,pdfFitMode=true,pdf
 const pdfRenderTasks=new Set();
 let mediaNameTimer=null,pdfFullscreenTimer=null,pdfFileNavTimer=null,pdfPageIndicatorTimer=null;
 let images=[],filtered=[],visible=[],selectedFolder='__all',rendered=0,currentIndex=0,viewMode='grid',imageViewIndex=0;
+let structureMode='flat',browsePath='';
 let selectedTypes=new Set(['image','pdf','other']);
 const BATCH=36,urls=new Set();
 let deferredInstallPrompt=null;
@@ -30,7 +31,7 @@ async function openFolder(){
 ['#heroUpload','#headerUpload'].forEach(id=>document.querySelector(id).addEventListener('click',openFolder));
 folderInput.addEventListener('change',e=>{const files=[...e.target.files];loadFiles(files);saveFolderFiles(files).catch(error=>console.warn('Folder could not be saved for refresh',error))});
 document.querySelector('#refreshButton').addEventListener('click',()=>location.reload());
-document.querySelector('#hardRefreshButton').addEventListener('click',async()=>{await forgetFolderHandle().catch(console.error);localStorage.removeItem('lumaFolder');localStorage.removeItem('lumaView');location.reload()});
+document.querySelector('#hardRefreshButton').addEventListener('click',async()=>{await forgetFolderHandle().catch(console.error);localStorage.removeItem('lumaFolder');localStorage.removeItem('lumaView');localStorage.removeItem('lumaStructure');location.reload()});
 document.querySelector('#restoreFolder').addEventListener('click',async()=>{const handle=await getFolderHandle().catch(()=>null);if(!handle)return;try{if(await handle.requestPermission({mode:'read'})==='granted'){document.querySelector('#restoreFolder').hidden=true;await loadFiles(await readDirectory(handle),true)}}catch(error){console.error(error)}});
 document.querySelector('#themeButton').addEventListener('click',()=>document.documentElement.classList.toggle('dark'));
 const installButton=document.querySelector('#installButton'),isIos=/iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -43,7 +44,7 @@ installButton.addEventListener('click',async()=>{
   text.innerHTML=isIos?'<p>In Safari, tap <strong>Share</strong>, then choose <strong>Add to Home Screen</strong> and tap <strong>Add</strong>.</p>':'<p>Open the Chrome menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>';dialog.showModal();
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=22',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=23',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -58,16 +59,17 @@ function loadFiles(files,restore=false){
   images=files.map(entry=>entry?.file?entry:{file:entry,path:entry.webkitRelativePath||entry.name}).map((entry,index)=>{
     const file=entry.file,path=entry.path,parts=path.split('/');
     const root=parts.length>1?parts[0]:'Selected files';
-    const folder=parts.length>2?parts.slice(1,-1).join(' / '):root;
+    const relativeFolder=parts.length>2?parts.slice(1,-1).join('/'):'';
+    const folder=relativeFolder?relativeFolder.replaceAll('/',' / '):root;
     const url=URL.createObjectURL(file);urls.add(url);
     const type=(file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf'))?'pdf':file.type.startsWith('image/')?'image':'other';
-    return{file,url,index,name:file.name,path,folder,root,size:file.size,type};
+    return{file,url,index,name:file.name,path,folder,relativeFolder,root,size:file.size,type};
   });
   images.sort((a,b)=>a.path.localeCompare(b.path,undefined,{numeric:true,sensitivity:'base'}));
   if(!images.length){alert('That folder does not contain any files.');return}
   emptyState.hidden=true;galleryView.hidden=false;buildFolders();
-  const rememberedFolder=restore?localStorage.getItem('lumaFolder'):null,rememberedView=restore?localStorage.getItem('lumaView'):null;
-  selectedFolder=rememberedFolder==='__all'||images.some(item=>item.folder===rememberedFolder)?rememberedFolder:'__all';setViewMode(['image','folder','grid'].includes(rememberedView)?rememberedView:'grid',false);selectFolder(selectedFolder);
+  const rememberedFolder=restore?localStorage.getItem('lumaFolder'):null,rememberedView=restore?localStorage.getItem('lumaView'):null,rememberedStructure=restore?localStorage.getItem('lumaStructure'):null;
+  selectedFolder=rememberedFolder==='__all'||images.some(item=>item.folder===rememberedFolder)?rememberedFolder:'__all';setViewMode(['image','folder','grid'].includes(rememberedView)?rememberedView:'grid',false);setStructureMode(rememberedStructure==='browse'?'browse':'flat',false);selectFolder(selectedFolder);
 }
 
 function buildFolders(){
@@ -83,7 +85,7 @@ function buildFolders(){
 
 document.querySelector('.sidebar').addEventListener('click',e=>{const button=e.target.closest('[data-folder]');if(button)selectFolder(button.dataset.folder)});
 function selectFolder(folder){
-  selectedFolder=folder;localStorage.setItem('lumaFolder',folder);document.querySelectorAll('[data-folder]').forEach(b=>b.classList.toggle('active',b.dataset.folder===folder));
+  selectedFolder=folder;localStorage.setItem('lumaFolder',folder);document.querySelectorAll('[data-folder]').forEach(b=>b.classList.toggle('active',b.dataset.folder===folder));if(structureMode==='browse')browsePath=folder==='__all'||folder===images[0]?.root?'':folder.replaceAll(' / ','/');
   const label=folder==='__all'?'All files':folder;
   document.querySelector('#galleryTitle').textContent=label;
   document.querySelector('#galleryEyebrow').textContent=folder==='__all'?(images[0]?.root||'Library'):'Folder';
@@ -92,17 +94,30 @@ function selectFolder(folder){
 
 document.querySelector('#searchInput').addEventListener('input',applyFilter);
 function configureTypeFilter(){
-  const scoped=images.filter(item=>selectedFolder==='__all'||item.folder===selectedFolder),types=[...new Set(scoped.map(item=>item.type))],filter=document.querySelector('#typeFilter');selectedTypes=new Set(types);filter.hidden=types.length<2;
+  const scoped=images.filter(item=>structureMode==='browse'?(item.relativeFolder===browsePath||item.relativeFolder.startsWith(`${browsePath}/`)||!browsePath):(selectedFolder==='__all'||item.folder===selectedFolder)),types=[...new Set(scoped.map(item=>item.type))],filter=document.querySelector('#typeFilter');selectedTypes=new Set(types);filter.hidden=types.length<2;
   filter.querySelectorAll('[data-type-filter]').forEach(button=>{const available=types.includes(button.dataset.typeFilter);button.hidden=!available;button.classList.toggle('active',available);button.setAttribute('aria-pressed',String(available))});
 }
 document.querySelector('#typeFilter').addEventListener('click',event=>{const button=event.target.closest('[data-type-filter]');if(!button)return;const type=button.dataset.typeFilter;if(selectedTypes.has(type)){if(selectedTypes.size===1)return;selectedTypes.delete(type)}else selectedTypes.add(type);button.classList.toggle('active',selectedTypes.has(type));button.setAttribute('aria-pressed',String(selectedTypes.has(type)));applyFilter()});
 function applyFilter(){
   const q=document.querySelector('#searchInput').value.trim().toLowerCase();
-  filtered=images.filter(img=>(selectedFolder==='__all'||img.folder===selectedFolder)&&selectedTypes.has(img.type)&&(!q||img.name.toLowerCase().includes(q)||img.path.toLowerCase().includes(q)));
+  const inScope=img=>structureMode==='browse'?(q?(img.relativeFolder===browsePath||img.relativeFolder.startsWith(`${browsePath}/`)||!browsePath):img.relativeFolder===browsePath):(selectedFolder==='__all'||img.folder===selectedFolder);
+  filtered=images.filter(img=>inScope(img)&&selectedTypes.has(img.type)&&(!q||img.name.toLowerCase().includes(q)||img.path.toLowerCase().includes(q)));
   visible=filtered;rendered=0;imageViewIndex=0;galleryGrid.replaceChildren();document.querySelector('#galleryMeta').textContent=`${filtered.length.toLocaleString()} file${filtered.length===1?'':'s'}`;
-  document.querySelector('#noResults').hidden=filtered.length!==0;sentinel.hidden=true;
-  if(viewMode==='folder')renderFolderView();else if(viewMode==='image')renderImageView();else{sentinel.hidden=filtered.length===0;renderMore()}
+  document.querySelector('#noResults').hidden=filtered.length!==0||structureMode==='browse'&&!q&&getChildFolders().length!==0;sentinel.hidden=true;
+  if(structureMode==='browse'&&!q)renderFolderBrowser();else if(viewMode==='folder')renderFolderView();else if(viewMode==='image')renderImageView();else{sentinel.hidden=filtered.length===0;renderMore()}
 }
+
+function getChildFolders(){
+  const prefix=browsePath?`${browsePath}/`:'';const children=new Map();
+  images.forEach(item=>{if(!item.relativeFolder.startsWith(prefix)||item.relativeFolder===browsePath)return;const rest=item.relativeFolder.slice(prefix.length),name=rest.split('/')[0],path=prefix+name;children.set(path,(children.get(path)||0)+1)});
+  return [...children.entries()].sort((a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true,sensitivity:'base'}));
+}
+function renderFolderBrowser(){
+  galleryGrid.className='gallery-grid size-medium folder-browser';const fragment=document.createDocumentFragment(),children=getChildFolders();document.querySelector('#galleryMeta').textContent=`${children.length} folder${children.length===1?'':'s'} · ${visible.length} file${visible.length===1?'':'s'}`;
+  children.forEach(([path,count])=>{const button=document.createElement('button');button.className='folder-tile';button.type='button';button.dataset.openFolder=path;button.innerHTML=`<span class="folder-shape" aria-hidden="true"></span><strong>${escapeHtml(path.split('/').pop())}</strong><small>${count} file${count===1?'':'s'}</small>`;fragment.append(button)});
+  visible.forEach((item,index)=>fragment.append(createTile(item,index)));galleryGrid.append(fragment);sentinel.hidden=true;updateFolderTrail();
+}
+function updateFolderTrail(){const trail=document.querySelector('#folderTrail');trail.hidden=structureMode!=='browse';document.querySelector('#folderUp').disabled=!browsePath;document.querySelector('#folderPath').textContent=browsePath?`${images[0]?.root||'Selected folder'} / ${browsePath}`:(images[0]?.root||'Selected folder');document.querySelector('#galleryTitle').textContent=browsePath?browsePath.split('/').pop():'All folders'}
 
 function renderMore(){
   if(viewMode!=='grid')return;
@@ -143,8 +158,12 @@ function setViewMode(mode,rerender=true){
   viewMode=mode;localStorage.setItem('lumaView',mode);galleryView.classList.toggle('mode-image',mode==='image');document.querySelectorAll('[data-view]').forEach(button=>button.classList.toggle('active',button.dataset.view===mode));
   document.querySelector('.segmented').hidden=mode!=='grid';if(rerender)applyFilter();
 }
+function setStructureMode(mode,rerender=true){
+  structureMode=mode;localStorage.setItem('lumaStructure',mode);document.querySelectorAll('[data-structure]').forEach(button=>button.classList.toggle('active',button.dataset.structure===mode));document.querySelector('.view-switch').hidden=mode==='browse';document.querySelector('.segmented').hidden=mode==='browse'||viewMode!=='grid';document.querySelector('#folderTrail').hidden=mode!=='browse';if(mode==='browse'){viewMode='grid';browsePath='';selectedFolder='__all';document.querySelectorAll('[data-folder]').forEach(button=>button.classList.toggle('active',button.dataset.folder==='__all'))}else{document.querySelector('#galleryTitle').textContent=selectedFolder==='__all'?'All files':selectedFolder;document.querySelector('#galleryEyebrow').textContent=selectedFolder==='__all'?(images[0]?.root||'Library'):'Folder'}if(rerender){configureTypeFilter();applyFilter()}
+}
 new IntersectionObserver(entries=>{if(entries[0].isIntersecting)renderMore()},{rootMargin:'800px'}).observe(sentinel);
 galleryGrid.addEventListener('click',e=>{
+  const folder=e.target.closest('[data-open-folder]');if(folder){browsePath=folder.dataset.openFolder;document.querySelector('#searchInput').value='';configureTypeFilter();applyFilter();return}
   const step=e.target.closest('[data-step]');if(step){imageViewIndex=(imageViewIndex+Number(step.dataset.step)+visible.length)%visible.length;galleryGrid.replaceChildren();renderImageView();return}
   const tile=e.target.closest('[data-index]');if(tile)openLightbox(Number(tile.dataset.index));
 });
@@ -212,6 +231,8 @@ document.querySelector('#closeLightbox').addEventListener('click',()=>lightbox.c
 document.addEventListener('keydown',e=>{if(!lightbox.open)return;if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)});
 document.querySelector('.segmented').addEventListener('click',e=>{const b=e.target.closest('[data-size]');if(!b)return;document.querySelectorAll('[data-size]').forEach(x=>x.classList.toggle('active',x===b));galleryGrid.className=`gallery-grid size-${b.dataset.size}`});
 document.querySelector('.view-switch').addEventListener('click',e=>{const button=e.target.closest('[data-view]');if(button)setViewMode(button.dataset.view)});
+document.querySelector('#structureSwitch').addEventListener('click',e=>{const button=e.target.closest('[data-structure]');if(button)setStructureMode(button.dataset.structure)});
+document.querySelector('#folderUp').addEventListener('click',()=>{if(!browsePath)return;browsePath=browsePath.split('/').slice(0,-1).join('/');document.querySelector('#searchInput').value='';configureTypeFilter();applyFilter()});
 window.addEventListener('beforeunload',()=>urls.forEach(URL.revokeObjectURL));
 function escapeHtml(value){const div=document.createElement('div');div.textContent=value;return div.innerHTML}
 function getFileExtension(name){const parts=name.split('.');return parts.length>1?parts.pop().slice(0,8).toUpperCase():'FILE'}
