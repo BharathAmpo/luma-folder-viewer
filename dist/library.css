@@ -71,6 +71,9 @@
 .gallery-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .gallery-title-row h1 { min-width: 0; overflow-wrap: anywhere; }
 .gallery-head #viewOptionsButton { flex: none; width: auto; min-height: 44px; padding-inline: 12px; font-size: 14px; }
+.library-search-row { display: flex; align-items: center; gap: 8px; width: 100%; }
+.library-search-row .search { flex: 1; min-width: 0; }
+.library-search-row .search input { min-width: 0; max-width: 100%; }
 .library-options {
   width: min(480px, calc(100% - 24px));
   max-height: 85dvh;

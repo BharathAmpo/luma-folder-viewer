@@ -12,8 +12,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=40">
-  <link rel="stylesheet" href="library.css?v=40">
+  <link rel="stylesheet" href="styles.css?v=41">
+  <link rel="stylesheet" href="library.css?v=41">
 </head>
 <body>
   <div class="app-shell">
@@ -62,7 +62,6 @@
             <p class="eyebrow" id="galleryEyebrow">Library</p>
             <div class="gallery-title-row">
               <h1 id="galleryTitle">All files</h1>
-              <button class="icon-button" id="viewOptionsButton" type="button" aria-label="View options" aria-haspopup="dialog">View</button>
             </div>
             <p id="galleryMeta"></p>
           </div>
@@ -97,7 +96,10 @@
               </div>
             </div>
             </dialog>
-            <label class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="Search files" aria-label="Search files"></label>
+            <div class="library-search-row">
+              <button class="icon-button" id="viewOptionsButton" type="button" aria-label="View options" aria-haspopup="dialog">View</button>
+              <label class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="Search files" aria-label="Search files"></label>
+            </div>
           </div>
         </div>
         <div class="folder-trail" id="folderTrail" hidden><button type="button" id="folderUp">Up</button><span id="folderPath">Selected folder</span></div>
@@ -270,7 +272,7 @@
     <h2>Install Luma</h2>
     <div id="installInstructions"></div>
   </dialog>
-  <script src="vendor/pdf.min.js?v=40"></script>
-  <script src="app.js?v=40"></script>
+  <script src="vendor/pdf.min.js?v=41"></script>
+  <script src="app.js?v=41"></script>
 </body>
 </html>
