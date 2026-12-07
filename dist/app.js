@@ -108,7 +108,11 @@ async function openFolder(){
   if(!window.showDirectoryPicker){folderInput.click();return}
   try{const handle=await window.showDirectoryPicker({mode:'read'});await loadFolderHandle(handle)}catch(error){if(error?.name!=='AbortError')console.error(error)}
 }
-['#heroUpload','#headerUpload'].forEach(id=>document.querySelector(id).addEventListener('click',openFolder));
+document.querySelector('#heroUpload').addEventListener('click', openFolder);
+document.querySelector('#headerUpload').addEventListener('click', () => {
+  document.querySelector('#librarySettings').close();
+  openFolder();
+});
 folderInput.addEventListener('change', event => {
   const files = Array.from(event.target.files);
   event.target.value = '';
@@ -117,7 +121,10 @@ folderInput.addEventListener('change', event => {
 document.querySelector('#refreshButton').addEventListener('click',()=>location.reload());
 document.querySelector('#hardRefreshButton').addEventListener('click',async()=>{await forgetFolderHandle().catch(console.error);localStorage.removeItem('lumaFolder');localStorage.removeItem('lumaView');localStorage.removeItem('lumaStructure');localStorage.removeItem('lumaGridSize');location.reload()});
 document.querySelector('#restoreFolder').addEventListener('click',async()=>{const handle=await getFolderHandle().catch(()=>null);if(!handle)return;try{if(await handle.requestPermission({mode:'read'})==='granted'){document.querySelector('#restoreFolder').hidden=true;await loadFolderHandle(handle,true)}}catch(error){console.error(error)}});
-document.querySelector('#themeButton').addEventListener('click',()=>document.documentElement.classList.toggle('dark'));
+document.querySelector('#themeButton').addEventListener('click', event => {
+  const dark = document.documentElement.classList.toggle('dark');
+  event.currentTarget.setAttribute('aria-pressed', String(dark));
+});
 const installButton=document.querySelector('#installButton'),isIos=/iphone|ipad|ipod/i.test(navigator.userAgent);
 if(isIos&&!window.matchMedia('(display-mode: standalone)').matches)installButton.hidden=false;
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredInstallPrompt=event;installButton.hidden=false;installButton.classList.add('ready')});
@@ -129,7 +136,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=30',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=31',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{

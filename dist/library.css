@@ -36,6 +36,10 @@
 .library-options::backdrop { background: #0008; }
 .library-options form { float: right; }
 .library-options > div { margin-top: 12px; flex-wrap: wrap; }
+.topbar .settings-toggle { margin-left: 10px; flex: none; }
+.settings-actions { display: flex; gap: 8px; margin-bottom: 12px; }
+.library-options .settings-actions button { border: 1px solid var(--line); }
+.library-options .settings-actions button[aria-pressed="true"] { background: var(--sidebar); }
 #viewOptions .segmented:not([hidden]) {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -130,6 +134,7 @@
 .mini-player progress { position: absolute; inset: auto 0 0; width: 100%; height: 3px; accent-color: var(--accent); }
 .has-mini-player .app-shell { margin-bottom: calc(114px + env(safe-area-inset-bottom)); }
 @media (max-width: 760px) {
+  .topbar .settings-toggle { grid-area: 1 / 2; justify-self: end; margin-left: 0; }
   .media-nav button { flex: 1; padding-inline: 2px; }
   .app-shell { margin-bottom: calc(122px + env(safe-area-inset-bottom)); }
   .app-shell .sidebar { bottom: calc(58px + env(safe-area-inset-bottom)); }
