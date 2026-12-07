@@ -4,6 +4,6 @@ Browse complete folders privately in your browser. Preview images and PDFs, play
 
 ## Open the app
 
-### [Open Luma Folder Viewer](https://bharathampo.github.io/luma-folder-viewer/?v=25)
+### [Open Luma Folder Viewer](https://bharathampo.github.io/luma-folder-viewer/?v=26)
 
 On mobile, open the link in your browser and choose **Install app** or **Add to Home Screen** for app-like access.

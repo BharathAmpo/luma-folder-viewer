@@ -13,7 +13,7 @@ let pdfjsPromise,pdfDocument=null,pdfPageNumber=1,pdfScale=1,pdfFitMode=true,pdf
 const pdfRenderTasks=new Set();
 let mediaNameTimer=null,pdfFullscreenTimer=null,pdfFileNavTimer=null,pdfPageIndicatorTimer=null;
 let images=[],filtered=[],visible=[],selectedFolder='__all',rendered=0,currentIndex=0,viewMode='grid',imageViewIndex=0;
-let structureMode='flat',browsePath='';
+let structureMode='flat',browsePath='',gridSize=['small','medium','large'].includes(localStorage.getItem('lumaGridSize'))?localStorage.getItem('lumaGridSize'):'medium';
 let selectedTypes=new Set(['image','pdf','audio','other']);
 let audioShuffle=false,audioRepeatMode='off';
 const BATCH=36,urls=new Set();
@@ -43,7 +43,7 @@ async function openFolder(){
 ['#heroUpload','#headerUpload'].forEach(id=>document.querySelector(id).addEventListener('click',openFolder));
 folderInput.addEventListener('change',e=>{const files=[...e.target.files];loadFiles(files);saveFolderFiles(files).catch(error=>console.warn('Folder could not be saved for refresh',error))});
 document.querySelector('#refreshButton').addEventListener('click',()=>location.reload());
-document.querySelector('#hardRefreshButton').addEventListener('click',async()=>{await forgetFolderHandle().catch(console.error);localStorage.removeItem('lumaFolder');localStorage.removeItem('lumaView');localStorage.removeItem('lumaStructure');location.reload()});
+document.querySelector('#hardRefreshButton').addEventListener('click',async()=>{await forgetFolderHandle().catch(console.error);localStorage.removeItem('lumaFolder');localStorage.removeItem('lumaView');localStorage.removeItem('lumaStructure');localStorage.removeItem('lumaGridSize');location.reload()});
 document.querySelector('#restoreFolder').addEventListener('click',async()=>{const handle=await getFolderHandle().catch(()=>null);if(!handle)return;try{if(await handle.requestPermission({mode:'read'})==='granted'){document.querySelector('#restoreFolder').hidden=true;await loadFiles(await readDirectory(handle),true)}}catch(error){console.error(error)}});
 document.querySelector('#themeButton').addEventListener('click',()=>document.documentElement.classList.toggle('dark'));
 const installButton=document.querySelector('#installButton'),isIos=/iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -57,7 +57,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;await clearPreviewCache().catch(console.error);button.textContent='✓';button.title='Preview cache cleared';setTimeout(()=>{button.textContent='▧';button.title='Clear preview cache';button.disabled=false},1800)});
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=25',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=26',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -84,7 +84,7 @@ async function loadFiles(files,restore=false){
   await hydrateThumbnailCache(images).catch(error=>console.warn('Preview cache could not be read',error));
   emptyState.hidden=true;galleryView.hidden=false;buildFolders();
   const rememberedFolder=restore?localStorage.getItem('lumaFolder'):null,rememberedView=restore?localStorage.getItem('lumaView'):null,rememberedStructure=restore?localStorage.getItem('lumaStructure'):null;
-  selectedFolder=rememberedFolder==='__all'||images.some(item=>item.folder===rememberedFolder)?rememberedFolder:'__all';setViewMode(['image','folder','grid'].includes(rememberedView)?rememberedView:'grid',false);setStructureMode(rememberedStructure==='browse'?'browse':'flat',false);selectFolder(selectedFolder);saveFolderIndex(images).catch(console.warn);scheduleThumbnailCaching(images);
+  selectedFolder=rememberedFolder==='__all'||images.some(item=>item.folder===rememberedFolder)?rememberedFolder:'__all';setGridSize(gridSize);setViewMode(['image','folder','grid'].includes(rememberedView)?rememberedView:'grid',false);setStructureMode(rememberedStructure==='browse'?'browse':'flat',false);selectFolder(selectedFolder);saveFolderIndex(images).catch(console.warn);scheduleThumbnailCaching(images);
 }
 
 function buildFolders(){
@@ -128,7 +128,7 @@ function getChildFolders(){
   return [...children.entries()].sort((a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true,sensitivity:'base'}));
 }
 function renderFolderBrowser(){
-  galleryGrid.className='gallery-grid size-medium folder-browser';const fragment=document.createDocumentFragment(),children=getChildFolders();document.querySelector('#galleryMeta').textContent=`${children.length} folder${children.length===1?'':'s'} · ${visible.length} file${visible.length===1?'':'s'}`;
+  galleryGrid.className=`gallery-grid size-${gridSize} folder-browser`;const fragment=document.createDocumentFragment(),children=getChildFolders();document.querySelector('#galleryMeta').textContent=`${children.length} folder${children.length===1?'':'s'} · ${visible.length} file${visible.length===1?'':'s'}`;
   children.forEach(([path,count])=>{const button=document.createElement('button');button.className='folder-tile';button.type='button';button.dataset.openFolder=path;button.innerHTML=`<span class="folder-shape" aria-hidden="true"></span><strong>${escapeHtml(path.split('/').pop())}</strong><small>${count} file${count===1?'':'s'}</small>`;fragment.append(button)});
   visible.forEach((item,index)=>fragment.append(createTile(item,index)));galleryGrid.append(fragment);sentinel.hidden=true;updateFolderTrail();
 }
@@ -170,9 +170,10 @@ function renderImageView(){
 }
 
 function setViewMode(mode,rerender=true){
-  viewMode=mode;localStorage.setItem('lumaView',mode);galleryView.classList.toggle('mode-image',mode==='image');document.querySelectorAll('[data-view]').forEach(button=>button.classList.toggle('active',button.dataset.view===mode));
+  viewMode=mode;localStorage.setItem('lumaView',mode);galleryView.classList.toggle('mode-image',mode==='image');document.querySelectorAll('[data-view]').forEach(button=>button.classList.toggle('active',button.dataset.view===mode));if(mode==='grid')galleryGrid.className=`gallery-grid size-${gridSize}`;
   document.querySelector('.segmented').hidden=mode!=='grid';if(rerender)applyFilter();
 }
+function setGridSize(size){gridSize=size;localStorage.setItem('lumaGridSize',size);document.querySelectorAll('[data-size]').forEach(button=>button.classList.toggle('active',button.dataset.size===size));if(viewMode==='grid')galleryGrid.className=`gallery-grid size-${size}${structureMode==='browse'?' folder-browser':''}`}
 function setStructureMode(mode,rerender=true){
   structureMode=mode;localStorage.setItem('lumaStructure',mode);document.querySelectorAll('[data-structure]').forEach(button=>button.classList.toggle('active',button.dataset.structure===mode));document.querySelector('.view-switch').hidden=mode==='browse';document.querySelector('.segmented').hidden=mode==='browse'||viewMode!=='grid';document.querySelector('#folderTrail').hidden=mode!=='browse';if(mode==='browse'){viewMode='grid';browsePath='';selectedFolder='__all';document.querySelectorAll('[data-folder]').forEach(button=>button.classList.toggle('active',button.dataset.folder==='__all'))}else{document.querySelector('#galleryTitle').textContent=selectedFolder==='__all'?'All files':selectedFolder;document.querySelector('#galleryEyebrow').textContent=selectedFolder==='__all'?(images[0]?.root||'Library'):'Folder'}if(rerender){configureTypeFilter();applyFilter()}
 }
@@ -268,7 +269,7 @@ function move(direction){currentIndex=(currentIndex+direction+visible.length)%vi
 document.querySelector('#prevButton').addEventListener('click',()=>move(-1));document.querySelector('#nextButton').addEventListener('click',()=>move(1));
 document.querySelector('#closeLightbox').addEventListener('click',()=>lightbox.close());lightbox.addEventListener('close',()=>{hideMediaName();hidePdfPageIndicator();document.body.style.overflow='';cancelPdfRenders();if(pdfDocument){pdfDocument.destroy();pdfDocument=null}});
 document.addEventListener('keydown',e=>{if(!lightbox.open)return;if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)});
-document.querySelector('.segmented').addEventListener('click',e=>{const b=e.target.closest('[data-size]');if(!b)return;document.querySelectorAll('[data-size]').forEach(x=>x.classList.toggle('active',x===b));galleryGrid.className=`gallery-grid size-${b.dataset.size}`});
+document.querySelector('.segmented').addEventListener('click',e=>{const button=e.target.closest('[data-size]');if(button)setGridSize(button.dataset.size)});
 document.querySelector('.view-switch').addEventListener('click',e=>{const button=e.target.closest('[data-view]');if(button)setViewMode(button.dataset.view)});
 document.querySelector('#structureSwitch').addEventListener('click',e=>{const button=e.target.closest('[data-structure]');if(button)setStructureMode(button.dataset.structure)});
 document.querySelector('#folderUp').addEventListener('click',()=>{if(!browsePath)return;browsePath=browsePath.split('/').slice(0,-1).join('/');document.querySelector('#searchInput').value='';configureTypeFilter();applyFilter()});
