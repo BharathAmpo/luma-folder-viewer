@@ -85,6 +85,16 @@
 .library-options > div { margin-top: 12px; flex-wrap: wrap; }
 .topbar .settings-toggle { margin-left: 10px; flex: none; }
 .settings-actions { display: flex; gap: 8px; margin-bottom: 12px; }
+.settings-group { min-width: 0; margin: 14px 0 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.settings-group legend { padding: 0 6px; font-weight: 700; }
+.settings-group label { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.settings-group input { accent-color: var(--accent); }
+.settings-group input[type="range"] { min-width: 52px; width: 100px; }
+.settings-group input[type="number"] { width: 65px; }
+.settings-group p { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+.settings-group p:empty { display: none; }
+.settings-group #themeButton { border: 1px solid var(--line); }
+.soft-image-backdrop #lightbox.viewing-image { background: #211f32; }
 .library-options .settings-actions button { border: 1px solid var(--line); }
 .library-options .settings-actions button[aria-pressed="true"] { background: var(--sidebar); }
 #viewOptions .segmented:not([hidden]) {

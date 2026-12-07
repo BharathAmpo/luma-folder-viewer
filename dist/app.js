@@ -136,7 +136,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=36',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=37',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -311,6 +311,7 @@ async function updateLightbox(item=visible[currentIndex]){
   const video=document.querySelector('#localVideo');
   video.hidden=item.type!=='video';
   lightbox.classList.toggle('viewing-video', !video.hidden);
+  lightbox.classList.toggle('viewing-image', item.type === 'image');
   document.querySelector('#videoControls').hidden = video.hidden;
   if(video.hidden && videoDock.hidden){video.pause();video.removeAttribute('src')}
   if (!videoDock.hidden && item.type !== 'video') video.hidden = false;
@@ -408,7 +409,7 @@ async function getPdfJs(){
   return pdfjsPromise;
 }
 async function loadPdf(item){
-  const loading=document.querySelector('#pdfLoading');loading.textContent='Rendering PDF…';loading.hidden=false;pdfPageNumber=1;pdfFitMode=document.querySelector('#fitPdfOnOpen').checked;pdfScale=1;document.querySelector('#pdfDocName').textContent=item.name;
+  const loading=document.querySelector('#pdfLoading');loading.textContent='Rendering PDF…';loading.hidden=false;pdfPageNumber=1;pdfFitMode=document.querySelector('#fitPdfOnOpen').checked;pdfScale=Number(document.querySelector('#defaultPdfZoom').value)/100;document.querySelector('#pdfDocName').textContent=item.name;
   try{const lib=await getPdfJs(),bytes=new Uint8Array(await item.file.arrayBuffer());pdfDocument=await lib.getDocument({data:bytes}).promise;document.querySelector('#pdfPageCount').textContent=`/ ${pdfDocument.numPages}`;await renderPdfPages()}catch(error){loading.textContent='This PDF could not be rendered. Try selecting the folder again.';console.error(error)}
 }
 function cancelPdfRenders(){pdfRenderGeneration++;pdfRenderTasks.forEach(task=>task.cancel());pdfRenderTasks.clear()}
@@ -636,6 +637,40 @@ let activeVideo;
 let captionUrl;
 let lastSavedSecond = -1;
 
+function bindViewerSetting(id, apply = () => {}) {
+  const field = document.getElementById(id);
+  const key = `lumaSetting:${id}`;
+  const saved = localStorage.getItem(key);
+  const isCheckbox = field.type === 'checkbox';
+  if (saved !== null) {
+    if (isCheckbox) field.checked = saved === 'true';
+    else field.value = saved;
+  }
+  function sync() {
+    const value = isCheckbox ? field.checked : field.value;
+    apply(value);
+    return value;
+  }
+  sync();
+  field.addEventListener('change', () => localStorage.setItem(key, String(sync())));
+}
+bindViewerSetting('softImageBackdrop', value => document.body.classList.toggle('soft-image-backdrop', value));
+bindViewerSetting('defaultPdfZoom');
+bindViewerSetting('autoNextVideo');
+bindViewerSetting('defaultMusicSpeed', value => {
+  document.querySelector('#audioSpeed').value = value;
+  if (dialSpeed.hidden) audioElement.playbackRate = Number(value);
+});
+bindViewerSetting('defaultMusicVolume', value => {
+  document.querySelector('#defaultMusicVolumeLabel').textContent = `${value}%`;
+  document.querySelector('#audioVolume').value = Number(value) / 100;
+  audioElement.volume = Number(value) / 100;
+});
+const fitPdfOption = document.querySelector('#fitPdfOnOpen');
+const syncPdfZoom = () => { document.querySelector('#defaultPdfZoom').disabled = fitPdfOption.checked; };
+fitPdfOption.addEventListener('change', syncPdfZoom);
+syncPdfZoom();
+
 defaultVideoSpeed.value = localStorage.getItem('lumaVideoSpeed') || '1';
 rememberVideo.checked = localStorage.getItem('lumaVideoResume') !== 'false';
 defaultVideoSpeed.onchange = () => localStorage.setItem('lumaVideoSpeed', defaultVideoSpeed.value);
@@ -687,6 +722,7 @@ for (const event of ['play', 'pause', 'ended']) {
 localVideo.addEventListener('ended', () => {
   if (!activeVideo) return;
   localStorage.removeItem(videoResumeKey());
+  if (!document.querySelector('#autoNextVideo').checked) return;
   const index = visible.indexOf(activeVideo);
   const next = visible.findIndex((item, position) => position > index && item.type === 'video');
   if (!lightbox.open || !lightbox.classList.contains('viewing-video') || index < 0 || next < 0) return;

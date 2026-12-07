@@ -12,8 +12,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=36">
-  <link rel="stylesheet" href="library.css?v=36">
+  <link rel="stylesheet" href="styles.css?v=37">
+  <link rel="stylesheet" href="library.css?v=37">
 </head>
 <body>
   <div class="app-shell">
@@ -138,17 +138,37 @@
   <dialog class="library-options" id="librarySettings">
     <form method="dialog"><button type="submit">Done</button></form>
     <h2>Settings</h2>
-    <div class="settings-actions">
+    <fieldset class="settings-group">
+      <legend>Library</legend>
+      <div class="settings-actions">
+        <button id="headerUpload" type="button">Choose folder</button>
+        <button id="clearPreviewCacheAction" type="button">Clear Cache</button>
+      </div>
       <button id="themeButton" type="button" aria-pressed="true">Dark theme</button>
-      <button id="headerUpload" type="button">Choose folder</button>
-    </div>
-    <button id="clearPreviewCacheAction" type="button">Clear preview cache</button>
-    <p id="cacheStatus" role="status"></p>
-    <p id="offlineStatus" role="status"></p>
-    <label>Default video speed <select id="defaultVideoSpeed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
-    <label><input id="rememberVideo" type="checkbox" checked> Resume videos where I left off</label>
-    <label><input id="fitPdfOnOpen" type="checkbox" checked> Fit PDF to width when opened</label>
-    <label><input id="containImages" type="checkbox"> Show entire image in grid thumbnails</label>
+      <p id="cacheStatus" role="status"></p>
+      <p id="offlineStatus" role="status"></p>
+    </fieldset>
+    <fieldset class="settings-group">
+      <legend>Image viewer</legend>
+      <label><input id="containImages" type="checkbox"> Show entire image in grid thumbnails</label>
+      <label><input id="softImageBackdrop" type="checkbox"> Use a graphite backdrop in the image viewer</label>
+    </fieldset>
+    <fieldset class="settings-group">
+      <legend>PDF viewer</legend>
+      <label><input id="fitPdfOnOpen" type="checkbox" checked> Fit to width when opened</label>
+      <label>Starting zoom <input id="defaultPdfZoom" type="number" value="100" min="25" max="400" step="1"> %</label>
+    </fieldset>
+    <fieldset class="settings-group">
+      <legend>Music player</legend>
+      <label>Default speed <select id="defaultMusicSpeed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
+      <label>Default volume <input id="defaultMusicVolume" type="range" min="0" max="100" value="100"><output id="defaultMusicVolumeLabel">100%</output></label>
+    </fieldset>
+    <fieldset class="settings-group">
+      <legend>Video player</legend>
+      <label>Default speed <select id="defaultVideoSpeed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
+      <label><input id="rememberVideo" type="checkbox" checked> Resume videos where I left off</label>
+      <label><input id="autoNextVideo" type="checkbox" checked> Play the next video automatically</label>
+    </fieldset>
   </dialog>
 
   <dialog class="lightbox" id="lightbox">
@@ -250,7 +270,7 @@
     <h2>Install Luma</h2>
     <div id="installInstructions"></div>
   </dialog>
-  <script src="vendor/pdf.min.js?v=36"></script>
-  <script src="app.js?v=36"></script>
+  <script src="vendor/pdf.min.js?v=37"></script>
+  <script src="app.js?v=37"></script>
 </body>
 </html>
