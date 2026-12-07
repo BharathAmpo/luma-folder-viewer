@@ -44,20 +44,27 @@
 .pdf-viewer .pdf-toolbar { background: #211f32; }
 .media-nav {
   position: fixed;
-  inset: auto 0 0;
+  inset: auto 8px calc(5px + env(safe-area-inset-bottom));
+  width: min(560px, calc(100% - 16px));
+  margin-inline: auto;
   z-index: 5;
   display: flex;
   justify-content: center;
   gap: 4px;
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  padding: 3px 6px;
   background: var(--surface);
-  border-top: 1px solid var(--line);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  corner-shape: squircle;
+  box-shadow: 0 5px 20px #0003;
 }
+.media-nav button { flex: 1; min-width: 0; }
 .media-nav button, .library-options button {
   min-height: 44px;
   padding: 6px 12px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 14px;
+  corner-shape: squircle;
   background: transparent;
   color: var(--ink);
   cursor: pointer;
@@ -65,6 +72,11 @@
 .media-nav button[aria-current], .library-options button.active {
   background: var(--sidebar);
   font-weight: 750;
+}
+.topbar .icon-button, .gallery-head .icon-button, .search, .gallery-grid .tile,
+.gallery-grid .folder-tile, .settings-group, .mini-player, .audio-player {
+  border-radius: 16px;
+  corner-shape: squircle;
 }
 .app-shell { margin-bottom: calc(58px + env(safe-area-inset-bottom)); }
 .gallery-heading { flex: 1; min-width: 0; width: 100%; }
