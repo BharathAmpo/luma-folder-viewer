@@ -19,13 +19,22 @@ let audioShuffle=false,audioRepeatMode='off';
 const BATCH=36,urls=new Set();
 let deferredInstallPrompt=null;
 
-const HANDLE_DB='luma-library',HANDLE_STORE='folders',HANDLE_KEY='current';
-function openHandleDb(){return new Promise((resolve,reject)=>{const request=indexedDB.open(HANDLE_DB,1);request.onupgradeneeded=()=>request.result.createObjectStore(HANDLE_STORE);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)})}
+const HANDLE_DB='luma-library',HANDLE_STORE='folders',HANDLE_KEY='current',CACHE_STORE='preview-cache';
+function openHandleDb(){return new Promise((resolve,reject)=>{const request=indexedDB.open(HANDLE_DB,2);request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(HANDLE_STORE))db.createObjectStore(HANDLE_STORE);if(!db.objectStoreNames.contains(CACHE_STORE))db.createObjectStore(CACHE_STORE,{keyPath:'id'})};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)})}
 async function saveFolderHandle(handle){const db=await openHandleDb();await new Promise((resolve,reject)=>{const tx=db.transaction(HANDLE_STORE,'readwrite'),store=tx.objectStore(HANDLE_STORE);store.clear();store.put(handle,HANDLE_KEY);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close()}
 async function saveFolderFiles(entries){const db=await openHandleDb();await new Promise((resolve,reject)=>{const tx=db.transaction(HANDLE_STORE,'readwrite'),store=tx.objectStore(HANDLE_STORE);store.clear();store.put(entries.map(entry=>({file:entry.file||entry,path:entry.path||entry.webkitRelativePath||entry.name})),'files');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close();navigator.storage?.persist?.().catch(()=>{})}
 async function getFolderHandle(){const db=await openHandleDb(),handle=await new Promise((resolve,reject)=>{const request=db.transaction(HANDLE_STORE).objectStore(HANDLE_STORE).get(HANDLE_KEY);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)});db.close();return handle}
 async function getFolderFiles(){const db=await openHandleDb(),files=await new Promise((resolve,reject)=>{const request=db.transaction(HANDLE_STORE).objectStore(HANDLE_STORE).get('files');request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)});db.close();return files}
 async function forgetFolderHandle(){const db=await openHandleDb();await new Promise((resolve,reject)=>{const tx=db.transaction(HANDLE_STORE,'readwrite');tx.objectStore(HANDLE_STORE).clear();tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close()}
+function fileCacheKey(item){return `${item.path}|${item.size}|${item.file.lastModified||0}`}
+async function readPreviewCache(){const db=await openHandleDb(),records=await new Promise((resolve,reject)=>{const request=db.transaction(CACHE_STORE).objectStore(CACHE_STORE).getAll();request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)});db.close();return records}
+async function hydrateThumbnailCache(items){const db=await openHandleDb(),store=db.transaction(CACHE_STORE).objectStore(CACHE_STORE),records=await Promise.all(items.map(item=>new Promise((resolve,reject)=>{const request=store.get(`thumb:${fileCacheKey(item)}`);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)})));db.close();items.forEach((item,index)=>{const record=records[index];if(!record?.blob)return;item.thumbUrl=URL.createObjectURL(record.blob);urls.add(item.thumbUrl)})}
+async function saveFolderIndex(items){if(!items.length)return;const root=items[0].root,record={id:`index:${root}`,kind:'index',root,lastUsed:Date.now(),files:items.map(item=>({path:item.path,name:item.name,folder:item.folder,relativeFolder:item.relativeFolder,size:item.size,lastModified:item.file.lastModified||0,type:item.type}))},db=await openHandleDb();await new Promise((resolve,reject)=>{const tx=db.transaction(CACHE_STORE,'readwrite');tx.objectStore(CACHE_STORE).put(record);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close()}
+async function storeThumbnail(item,blob){const db=await openHandleDb();await new Promise((resolve,reject)=>{const tx=db.transaction(CACHE_STORE,'readwrite');tx.objectStore(CACHE_STORE).put({id:`thumb:${fileCacheKey(item)}`,kind:'thumbnail',key:fileCacheKey(item),blob,lastUsed:Date.now()});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close()}
+async function makeThumbnail(item){if(item.type!=='image'||item.thumbUrl||!/^image\/(jpeg|png|webp|avif|bmp)$/i.test(item.file.type))return;let bitmap;try{bitmap=await createImageBitmap(item.file,{resizeWidth:420,resizeQuality:'high'});const scale=Math.min(1,420/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.78));if(blob)await storeThumbnail(item,blob)}catch(error){bitmap?.close?.();console.warn('Thumbnail cache skipped',item.name,error)}}
+function scheduleThumbnailCaching(items){const pending=items.filter(item=>item.type==='image'&&!item.thumbUrl);let index=0;const work=async deadline=>{while(index<pending.length&&(deadline?.timeRemaining?.()>5||!deadline)){await makeThumbnail(pending[index++]);if(!deadline)break}if(index<pending.length){if('requestIdleCallback' in window)requestIdleCallback(work,{timeout:1500});else setTimeout(()=>work(),120)}else trimPreviewCache().catch(console.warn)};if('requestIdleCallback' in window)requestIdleCallback(work,{timeout:1200});else setTimeout(()=>work(),120)}
+async function trimPreviewCache(){const records=await readPreviewCache(),thumbs=records.filter(record=>record.kind==='thumbnail').sort((a,b)=>b.lastUsed-a.lastUsed),estimate=await navigator.storage?.estimate?.(),budget=Math.min(256*1024**2,Math.max(32*1024**2,(estimate?.quota||640*1024**2)*.08));let used=0,keep=0;for(const record of thumbs){const size=record.blob?.size||0;if(keep>=600||used+size>budget)break;used+=size;keep++}if(keep===thumbs.length)return;const db=await openHandleDb();await new Promise((resolve,reject)=>{const tx=db.transaction(CACHE_STORE,'readwrite'),store=tx.objectStore(CACHE_STORE);thumbs.slice(keep).forEach(record=>store.delete(record.id));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close()}
+async function clearPreviewCache(){const db=await openHandleDb();await new Promise((resolve,reject)=>{const tx=db.transaction(CACHE_STORE,'readwrite');tx.objectStore(CACHE_STORE).clear();tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close()}
 async function readDirectory(handle,path=handle.name){const found=[];for await(const [name,entry] of handle.entries()){const entryPath=`${path}/${name}`;if(entry.kind==='directory')found.push(...await readDirectory(entry,entryPath));else found.push({file:await entry.getFile(),path:entryPath})}return found}
 async function openFolder(){
   if(!window.showDirectoryPicker){folderInput.click();return}
@@ -47,7 +56,8 @@ installButton.addEventListener('click',async()=>{
   text.innerHTML=isIos?'<p>In Safari, tap <strong>Share</strong>, then choose <strong>Add to Home Screen</strong> and tap <strong>Add</strong>.</p>':'<p>Open the Chrome menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>';dialog.showModal();
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=23',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+document.querySelector('#clearCacheButton').addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;await clearPreviewCache().catch(console.error);button.textContent='✓';button.title='Preview cache cleared';setTimeout(()=>{button.textContent='▧';button.title='Clear preview cache';button.disabled=false},1800)});
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=25',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -57,7 +67,7 @@ libraryToggle.addEventListener('click',()=>{
   libraryToggle.textContent='☰';
 });
 
-function loadFiles(files,restore=false){
+async function loadFiles(files,restore=false){
   urls.forEach(URL.revokeObjectURL);urls.clear();
   images=files.map(entry=>entry?.file?entry:{file:entry,path:entry.webkitRelativePath||entry.name}).map((entry,index)=>{
     const file=entry.file,path=entry.path,parts=path.split('/');
@@ -71,9 +81,10 @@ function loadFiles(files,restore=false){
   });
   images.sort((a,b)=>a.path.localeCompare(b.path,undefined,{numeric:true,sensitivity:'base'}));
   if(!images.length){alert('That folder does not contain any files.');return}
+  await hydrateThumbnailCache(images).catch(error=>console.warn('Preview cache could not be read',error));
   emptyState.hidden=true;galleryView.hidden=false;buildFolders();
   const rememberedFolder=restore?localStorage.getItem('lumaFolder'):null,rememberedView=restore?localStorage.getItem('lumaView'):null,rememberedStructure=restore?localStorage.getItem('lumaStructure'):null;
-  selectedFolder=rememberedFolder==='__all'||images.some(item=>item.folder===rememberedFolder)?rememberedFolder:'__all';setViewMode(['image','folder','grid'].includes(rememberedView)?rememberedView:'grid',false);setStructureMode(rememberedStructure==='browse'?'browse':'flat',false);selectFolder(selectedFolder);
+  selectedFolder=rememberedFolder==='__all'||images.some(item=>item.folder===rememberedFolder)?rememberedFolder:'__all';setViewMode(['image','folder','grid'].includes(rememberedView)?rememberedView:'grid',false);setStructureMode(rememberedStructure==='browse'?'browse':'flat',false);selectFolder(selectedFolder);saveFolderIndex(images).catch(console.warn);scheduleThumbnailCaching(images);
 }
 
 function buildFolders(){
@@ -135,7 +146,7 @@ function renderMore(){
 
 function createTile(img,index){
   const button=document.createElement('button');button.className='tile';button.type='button';button.dataset.index=index;button.setAttribute('aria-label',`Open ${img.name}`);
-  if(img.type==='pdf'){button.classList.add('pdf-tile');const preview=document.createElement('span');preview.className='pdf-preview';preview.innerHTML='<b>PDF</b><span>Document</span>';button.append(preview)}else if(img.type==='image'){const pic=document.createElement('img');pic.src=img.url;pic.alt=img.name;pic.loading='lazy';pic.decoding='async';button.append(pic)}else if(img.type==='audio'){button.classList.add('audio-tile');const preview=document.createElement('span');preview.className='audio-preview';preview.innerHTML=`<b>♪</b><span>${escapeHtml(getFileExtension(img.name))} audio</span>`;button.append(preview)}else{button.classList.add('file-tile');const preview=document.createElement('span');preview.className='file-preview';const badge=document.createElement('b');badge.textContent=getFileExtension(img.name);const kind=document.createElement('span');kind.textContent=getFileKind(img.file);preview.append(badge,kind);button.append(preview)}
+  if(img.type==='pdf'){button.classList.add('pdf-tile');const preview=document.createElement('span');preview.className='pdf-preview';preview.innerHTML='<b>PDF</b><span>Document</span>';button.append(preview)}else if(img.type==='image'){const pic=document.createElement('img');pic.src=img.thumbUrl||img.url;pic.alt=img.name;pic.loading='lazy';pic.decoding='async';button.append(pic)}else if(img.type==='audio'){button.classList.add('audio-tile');const preview=document.createElement('span');preview.className='audio-preview';preview.innerHTML=`<b>♪</b><span>${escapeHtml(getFileExtension(img.name))} audio</span>`;button.append(preview)}else{button.classList.add('file-tile');const preview=document.createElement('span');preview.className='file-preview';const badge=document.createElement('b');badge.textContent=getFileExtension(img.name);const kind=document.createElement('span');kind.textContent=getFileKind(img.file);preview.append(badge,kind);button.append(preview)}
   const info=document.createElement('span');info.className='tile-info';info.textContent=img.name;button.append(info);return button;
 }
 
