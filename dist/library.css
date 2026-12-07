@@ -266,6 +266,22 @@
 .mini-player progress { position: absolute; inset: auto 0 0; width: 100%; height: 3px; accent-color: var(--secondary); }
 .has-mini-player .app-shell { margin-bottom: calc(114px + env(safe-area-inset-bottom)); }
 @media (max-width: 760px) {
+  .gallery-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 12px;
+  }
+  .gallery-head .gallery-heading,
+  .gallery-head .gallery-title-row,
+  .gallery-head .control-stack,
+  .gallery-head .library-search-row { display: contents; }
+  #galleryEyebrow { grid-area: 1 / 1 / 2 / -1; margin-bottom: 0; }
+  #galleryTitle { grid-area: 2 / 1; }
+  .gallery-head #viewOptionsButton { grid-area: 2 / 2; }
+  .gallery-head #galleryMeta { grid-area: 3 / 1 / 4 / -1; margin: 0; }
+  .gallery-head .library-search-row .search { grid-area: 4 / 1 / 5 / -1; }
+  .gallery-head .library-search-row input { width: 100%; }
   .topbar .settings-toggle { grid-area: 1 / 2; justify-self: end; margin-left: 0; }
   .media-nav button { flex: 1; padding-inline: 2px; }
   .app-shell { margin-bottom: calc(122px + env(safe-area-inset-bottom)); }
