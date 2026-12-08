@@ -222,7 +222,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=63',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=64',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -993,7 +993,10 @@ localVideo.addEventListener('touchend', event => {
   const dy = end.clientY - start.clientY;
   if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
   event.preventDefault();
-  const direction = dx < 0 ? 1 : -1;
+  moveBetweenVideos(dx < 0 ? 1 : -1);
+}, {passive: false});
+
+function moveBetweenVideos(direction) {
   const startIndex = visible.indexOf(activeVideo);
   if (startIndex < 0) return;
   for (let offset = 1; offset < visible.length; offset++) {
@@ -1005,7 +1008,7 @@ localVideo.addEventListener('touchend', event => {
     if (playing) localVideo.play().catch(() => {});
     break;
   }
-}, {passive: false});
+}
 const videoControls = document.querySelector('#videoControls');
 const videoDock = document.querySelector('#videoDock');
 const videoSpeed = document.querySelector('#videoSpeed');
@@ -1043,13 +1046,7 @@ function videoSkipInterval() {
   return Math.min(3600, Math.max(1, Math.round(Number(videoSkipSetting.value) || 10)));
 }
 bindViewerSetting('videoSkipSeconds', () => {
-  const seconds = videoSkipInterval();
-  videoSkipSetting.value = seconds;
-  for (const [id, sign, label] of [['videoBack', '−', 'Back'], ['videoForward', '+', 'Forward']]) {
-    const button = document.getElementById(id);
-    button.textContent = `${sign}${seconds}s`;
-    button.setAttribute('aria-label', `${label} ${seconds} seconds`);
-  }
+  videoSkipSetting.value = videoSkipInterval();
 });
 bindViewerSetting('defaultMusicSpeed', value => {
   document.querySelector('#audioSpeed').value = value;
@@ -1170,8 +1167,8 @@ localVideo.addEventListener('click', event => {
   }
   else videoPlay.click();
 });
-document.querySelector('#videoBack').onclick = () => skipVideo(-videoSkipInterval());
-document.querySelector('#videoForward').onclick = () => skipVideo(videoSkipInterval());
+document.querySelector('#videoPrevious').onclick = () => moveBetweenVideos(-1);
+document.querySelector('#videoNext').onclick = () => moveBetweenVideos(1);
 document.querySelector('#videoCenterPlay').onclick = () => { if (!videoControlsLocked) videoPlay.click(); };
 document.querySelector('#videoMute').onclick = () => { localVideo.muted = !localVideo.muted; };
 localVideo.addEventListener('volumechange', () => {
