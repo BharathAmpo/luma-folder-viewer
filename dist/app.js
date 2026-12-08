@@ -222,7 +222,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=61',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=62',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -973,6 +973,39 @@ for (const event of ['timeupdate', 'loadedmetadata', 'emptied']) {
   });
 }
 const localVideo = document.querySelector('#localVideo');
+let videoSwipeStart;
+function canSwipeVideo() {
+  return lightbox.open && lightbox.classList.contains('viewing-video') &&
+    !document.fullscreenElement && !localVideo.webkitDisplayingFullscreen &&
+    localVideo.parentElement.id === 'videoPlayer';
+}
+localVideo.addEventListener('touchstart', event => {
+  videoSwipeStart = canSwipeVideo() && event.touches.length === 1 ? event.touches[0] : null;
+}, {passive: true});
+localVideo.addEventListener('touchcancel', () => { videoSwipeStart = null; }, {passive: true});
+localVideo.addEventListener('touchend', event => {
+  const start = videoSwipeStart;
+  videoSwipeStart = null;
+  if (!start || event.touches.length || !canSwipeVideo()) return;
+  const end = Array.from(event.changedTouches).find(touch => touch.identifier === start.identifier);
+  if (!end) return;
+  const dx = end.clientX - start.clientX;
+  const dy = end.clientY - start.clientY;
+  if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  event.preventDefault();
+  const direction = dx < 0 ? 1 : -1;
+  const startIndex = visible.indexOf(activeVideo);
+  if (startIndex < 0) return;
+  for (let offset = 1; offset < visible.length; offset++) {
+    const index = (startIndex + direction * offset + visible.length) % visible.length;
+    if (visible[index].type !== 'video') continue;
+    const playing = !localVideo.paused && !localVideo.ended;
+    currentIndex = index;
+    updateLightbox();
+    if (playing) localVideo.play().catch(() => {});
+    break;
+  }
+}, {passive: false});
 const videoControls = document.querySelector('#videoControls');
 const videoDock = document.querySelector('#videoDock');
 const videoSpeed = document.querySelector('#videoSpeed');
