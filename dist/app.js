@@ -220,7 +220,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=56',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=57',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -674,6 +674,7 @@ document.addEventListener('keydown', event => {
   const direction = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
   if (!direction) return;
   if (lightbox.classList.contains('viewing-video')) {
+    if (videoControlsLocked) return;
     event.preventDefault();
     skipVideo(direction * 10);
   } else move(direction);
@@ -1022,7 +1023,11 @@ function skipVideo(seconds) {
 }
 localVideo.addEventListener('click', () => {
   if (localVideo.controls) return;
-  if (document.fullscreenElement === videoPlayer) revealVideoControls();
+  if (document.fullscreenElement === videoPlayer) {
+    if (videoControlsLocked) return;
+    if (videoPlayer.classList.contains('video-controls-hidden')) revealVideoControls();
+    else hideVideoControls();
+  }
   else videoPlay.click();
 });
 document.querySelector('#videoBack').onclick = () => skipVideo(-10);
@@ -1036,6 +1041,8 @@ localVideo.addEventListener('volumechange', () => {
 videoSpeed.onchange = () => { localVideo.playbackRate = Number(videoSpeed.value); };
 const videoPlayer = document.querySelector('#videoPlayer');
 let fullscreenControlsTimer;
+let videoControlsLocked = false;
+const videoUnlock = document.querySelector('#videoUnlock');
 const videoMore = document.querySelector('#videoMore');
 videoMore.onclick = () => {
   const open = videoPlayer.classList.toggle('video-more-open');
@@ -1043,21 +1050,42 @@ videoMore.onclick = () => {
   revealVideoControls();
 };
 
+function hideVideoControls() {
+  clearTimeout(fullscreenControlsTimer);
+  videoPlayer.classList.remove('video-more-open');
+  videoMore.setAttribute('aria-expanded', 'false');
+  videoPlayer.classList.add('video-controls-hidden');
+  videoControls.inert = true;
+}
+
 function revealVideoControls() {
-  if (document.fullscreenElement !== videoPlayer) return;
+  if (document.fullscreenElement !== videoPlayer || videoControlsLocked) return;
   videoPlayer.classList.remove('video-controls-hidden');
   videoControls.inert = false;
   clearTimeout(fullscreenControlsTimer);
   fullscreenControlsTimer = setTimeout(() => {
     if (videoPlayer.classList.contains('video-more-open')) return;
     if (videoControls.contains(document.activeElement) && document.activeElement.matches(':focus-visible')) return;
-    videoPlayer.classList.add('video-controls-hidden');
-    videoControls.inert = true;
+    hideVideoControls();
   }, 2000);
 }
-for (const event of ['pointermove', 'pointerdown', 'input', 'change', 'focusout']) {
+for (const event of ['input', 'change', 'focusout']) {
   videoPlayer.addEventListener(event, revealVideoControls);
 }
+videoPlayer.addEventListener('pointermove', event => {
+  if (event.pointerType === 'mouse' && (event.movementX || event.movementY)) revealVideoControls();
+});
+document.querySelector('#videoLock').onclick = () => {
+  videoControlsLocked = true;
+  videoUnlock.hidden = false;
+  videoUnlock.focus();
+  hideVideoControls();
+};
+videoUnlock.onclick = () => {
+  videoControlsLocked = false;
+  videoUnlock.hidden = true;
+  revealVideoControls();
+};
 document.addEventListener('keydown', revealVideoControls);
 
 document.querySelector('#videoFullscreen').onclick = async () => {
@@ -1070,6 +1098,8 @@ document.querySelector('#videoFullscreen').onclick = async () => {
   } catch { videoStatus.textContent = 'Fullscreen is unavailable on this device.'; }
 };
 document.addEventListener('fullscreenchange', () => {
+  videoControlsLocked = false;
+  videoUnlock.hidden = true;
   videoPlayer.classList.remove('video-more-open');
   videoMore.setAttribute('aria-expanded', 'false');
   clearTimeout(fullscreenControlsTimer);
