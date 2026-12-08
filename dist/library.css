@@ -356,7 +356,7 @@
 .queue-open .audio-art i { display: none; }
 .queue-open .audio-dial output { bottom: 4%; padding: 2px 5px; font-size: 11px; }
 .queue-open .audio-dial > strong { top: 4%; padding: 2px 5px; font-size: 11px; }
-.audio-player.queue-open .audio-main-controls { grid-area: 1 / 2; margin: 0; justify-content: flex-start; gap: clamp(4px, 2vw, 12px); }
+.audio-player.queue-open .audio-main-controls { grid-area: 1 / 2; margin: 0; justify-content: flex-end; gap: clamp(4px, 2vw, 12px); }
 .queue-open .audio-main-controls button { width: 44px; height: 44px; }
 .queue-open .audio-main-controls .audio-play { width: 54px; height: 54px; }
 .queue-open .audio-track-info, .queue-open .audio-details { display: none; }
