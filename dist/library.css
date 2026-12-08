@@ -162,6 +162,12 @@
 }
 .size-list .tile-info small { display: block; margin-top: 3px; color: var(--muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
 .list-file-row { position: relative; min-width: 0; }
+#lightboxImage, .image-focus > img { touch-action: pan-y pinch-zoom; }
+.file-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.file-selection button { min-height: 44px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.file-selection button:disabled { opacity: .55; }
+.file-selection [role="status"] { color: var(--muted); font-size: 13px; }
+#galleryGrid [data-index][aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: -3px; }
 .music-card-row { position: relative; min-width: 0; }
 .music-card-row .tile { width: 100%; }
 .music-card-row .file-row-actions { position: absolute; top: 4px; right: 4px; z-index: 1; }

@@ -12,8 +12,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=58">
-  <link rel="stylesheet" href="library.css?v=58">
+  <link rel="stylesheet" href="styles.css?v=59">
+  <link rel="stylesheet" href="library.css?v=59">
 </head>
 <body>
   <div class="app-shell">
@@ -103,6 +103,11 @@
           </div>
         </div>
         <div class="folder-trail" id="folderTrail" hidden><button type="button" id="folderUp">Up</button><span id="folderPath">Selected folder</span></div>
+        <div class="file-selection" aria-label="File selection">
+          <button id="selectFiles" type="button" aria-pressed="false">Select</button>
+          <button id="shareFiles" type="button" disabled hidden>Share</button>
+          <span id="fileSelectionStatus" role="status"></span>
+        </div>
         <div class="gallery-grid size-medium" id="galleryGrid"></div>
         <div class="load-sentinel" id="sentinel"><span></span> Loading more files</div>
         <div class="no-results" id="noResults" hidden>No files match the selected filters.</div>
@@ -188,6 +193,7 @@
     <button id="actionPlayNow" type="button" hidden>Play now</button>
     <button id="actionPlayNext" type="button" hidden>Play next</button>
     <button id="actionCopyPath" type="button">Copy relative path</button>
+    <button id="actionShareFile" type="button">Share file</button>
     <p id="fileActionStatus" role="status"></p>
   </dialog>
   <dialog class="lightbox" id="lightbox">
@@ -307,7 +313,7 @@
     <h2>Install Luma</h2>
     <div id="installInstructions"></div>
   </dialog>
-  <script src="vendor/pdf.min.js?v=58"></script>
-  <script src="app.js?v=58"></script>
+  <script src="vendor/pdf.min.js?v=59"></script>
+  <script src="app.js?v=59"></script>
 </body>
 </html>

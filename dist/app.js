@@ -2,6 +2,8 @@ const folderInput=document.querySelector('#folderInput');
 const emptyState=document.querySelector('#emptyState');
 const galleryView=document.querySelector('#galleryView');
 const galleryGrid=document.querySelector('#galleryGrid');
+const selectedFiles = new Map();
+let selectingFiles = false;
 const folderList=document.querySelector('#folderList');
 const sentinel=document.querySelector('#sentinel');
 const lightbox=document.querySelector('#lightbox');
@@ -220,7 +222,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=58',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=59',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -328,6 +330,7 @@ function applyFilter(){
   visible=filtered;rendered=0;imageViewIndex=0;galleryGrid.replaceChildren();document.querySelector('#galleryMeta').textContent=`${filtered.length.toLocaleString()} file${filtered.length===1?'':'s'}`;
   document.querySelector('#noResults').hidden=filtered.length!==0||structureMode==='browse'&&!q&&getChildFolders().length!==0;sentinel.hidden=true;
   if(structureMode==='browse'&&!q)renderFolderBrowser();else if(viewMode==='folder')renderFolderView();else if(viewMode==='image')renderImageView();else{sentinel.hidden=filtered.length===0;renderMore()}
+  updateFileSelection();
 }
 
 function getChildFolders(){
@@ -350,7 +353,46 @@ function renderMore(){
     fragment.append(createTile(img,rendered+i));
   });
   rendered=Math.min(rendered+BATCH,visible.length);galleryGrid.append(fragment);sentinel.hidden=rendered>=visible.length;
+  updateFileSelection();
 }
+
+function updateFileSelection() {
+  const select = document.querySelector('#selectFiles');
+  const share = document.querySelector('#shareFiles');
+  select.textContent = selectingFiles ? 'Done selecting' : 'Select';
+  select.setAttribute('aria-pressed', String(selectingFiles));
+  share.hidden = !selectingFiles;
+  share.disabled = selectedFiles.size === 0;
+  share.textContent = selectedFiles.size ? `Share (${selectedFiles.size})` : 'Share';
+  for (const button of galleryGrid.querySelectorAll('[data-index]')) {
+    if (selectingFiles) button.setAttribute('aria-pressed', String(selectedFiles.has(visible[Number(button.dataset.index)]?.path)));
+    else button.removeAttribute('aria-pressed');
+  }
+}
+
+async function shareLocalFiles(items, status) {
+  const files = items.map(item => item.file);
+  try {
+    if (!navigator.share || !navigator.canShare?.({files})) {
+      status.textContent = 'This browser can’t share this selection. Try fewer files or another file type.';
+      return;
+    }
+    await navigator.share({files});
+    status.textContent = '';
+  } catch (error) {
+    if (error.name !== 'AbortError') status.textContent = 'Could not share these files.';
+  }
+}
+
+const selectionStatus = document.querySelector('#fileSelectionStatus');
+document.querySelector('#selectFiles').onclick = () => {
+  selectingFiles = !selectingFiles;
+  if (!selectingFiles) selectedFiles.clear();
+  selectionStatus.textContent = selectingFiles ? 'Tap files to select them.' : '';
+  updateFileSelection();
+};
+document.querySelector('#shareFiles').onclick = () => shareLocalFiles([...selectedFiles.values()], selectionStatus);
+document.querySelector('#actionShareFile').onclick = () => shareLocalFiles([actionFile], document.querySelector('#fileActionStatus'));
 
 const durationRows = new WeakMap();
 const mediaDurations = new WeakMap();
@@ -485,6 +527,7 @@ function renderImageView(){
   if (librarySection === 'audio' && img.type === 'audio') {
     galleryGrid.querySelector('.image-details').append(createFileActionsButton(img));
   }
+  updateFileSelection();
 }
 
 function setViewMode(mode,rerender=true){
@@ -497,6 +540,16 @@ function setStructureMode(mode,rerender=true){
 }
 new IntersectionObserver(entries=>{if(entries[0].isIntersecting)renderMore()},{rootMargin:'800px'}).observe(sentinel);
 galleryGrid.addEventListener('click',e=>{
+  const fileButton = e.target.closest('[data-index]');
+  if (selectingFiles && fileButton) {
+    const item = visible[Number(fileButton.dataset.index)];
+    if (!item) return;
+    if (selectedFiles.has(item.path)) selectedFiles.delete(item.path);
+    else selectedFiles.set(item.path, item);
+    selectionStatus.textContent = `${selectedFiles.size} selected`;
+    updateFileSelection();
+    return;
+  }
   const folder=e.target.closest('[data-open-folder]');if(folder){browsePath=folder.dataset.openFolder;document.querySelector('#searchInput').value='';configureTypeFilter();applyFilter();return}
   const step=e.target.closest('[data-step]');if(step){imageViewIndex=(imageViewIndex+Number(step.dataset.step)+visible.length)%visible.length;galleryGrid.replaceChildren();renderImageView();return}
   const tile=e.target.closest('[data-index]');if(tile)openLightbox(Number(tile.dataset.index));
@@ -525,6 +578,31 @@ async function updateLightbox(item=visible[currentIndex]){
 function showMediaName(){const item=visible[currentIndex],overlay=document.querySelector('#mediaNameOverlay');if(!item)return;clearTimeout(mediaNameTimer);overlay.textContent=item.name;overlay.classList.add('visible');mediaNameTimer=setTimeout(hideMediaName,2800)}
 function hideMediaName(){clearTimeout(mediaNameTimer);document.querySelector('#mediaNameOverlay').classList.remove('visible')}
 document.querySelector('#lightboxImage').addEventListener('click',showMediaName);
+const photoSurface = document.querySelector('#lightboxImage');
+let photoTouch;
+photoSurface.addEventListener('touchstart', event => {
+  photoTouch = event.touches.length === 1 ? event.touches[0] : null;
+}, {passive: true});
+photoSurface.addEventListener('touchcancel', () => { photoTouch = null; }, {passive: true});
+photoSurface.addEventListener('touchend', event => {
+  const start = photoTouch;
+  photoTouch = null;
+  if (!start || event.touches.length) return;
+  const end = [...event.changedTouches].find(touch => touch.identifier === start.identifier);
+  if (!end) return;
+  const dx = end.clientX - start.clientX;
+  const dy = end.clientY - start.clientY;
+  if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  event.preventDefault();
+  const step = dx < 0 ? 1 : -1;
+  for (let offset = 1; offset < visible.length; offset++) {
+    const index = (currentIndex + step * offset + visible.length) % visible.length;
+    if (visible[index].type !== 'image') continue;
+    currentIndex = index;
+    updateLightbox();
+    break;
+  }
+}, {passive: false});
 document.querySelector('#pdfCanvasWrap').addEventListener('click',event=>{if(!event.target.closest('button,input,a')){showMediaName();showPdfPageIndicator()}});
 
 function audioTrackTitle(name){return name.replace(/\.[^.]+$/,'').replaceAll(/[_-]+/g,' ').trim()||name}
