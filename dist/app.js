@@ -220,7 +220,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=55',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=56',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -991,7 +991,11 @@ localVideo.addEventListener('timeupdate', () => {
 });
 localVideo.addEventListener('error', () => { videoStatus.textContent = 'Your browser could not play this video format.'; });
 for (const event of ['play', 'pause', 'ended']) {
-  localVideo.addEventListener(event, () => { videoPlay.textContent = localVideo.paused ? 'Play' : 'Pause'; });
+  localVideo.addEventListener(event, () => {
+    const playing = !localVideo.paused && !localVideo.ended;
+    videoPlay.textContent = playing ? 'Pause' : 'Play';
+    videoPlay.dataset.playing = String(playing);
+  });
 }
 localVideo.addEventListener('ended', () => {
   if (!activeVideo) return;
@@ -1032,6 +1036,12 @@ localVideo.addEventListener('volumechange', () => {
 videoSpeed.onchange = () => { localVideo.playbackRate = Number(videoSpeed.value); };
 const videoPlayer = document.querySelector('#videoPlayer');
 let fullscreenControlsTimer;
+const videoMore = document.querySelector('#videoMore');
+videoMore.onclick = () => {
+  const open = videoPlayer.classList.toggle('video-more-open');
+  videoMore.setAttribute('aria-expanded', String(open));
+  revealVideoControls();
+};
 
 function revealVideoControls() {
   if (document.fullscreenElement !== videoPlayer) return;
@@ -1039,6 +1049,7 @@ function revealVideoControls() {
   videoControls.inert = false;
   clearTimeout(fullscreenControlsTimer);
   fullscreenControlsTimer = setTimeout(() => {
+    if (videoPlayer.classList.contains('video-more-open')) return;
     if (videoControls.contains(document.activeElement) && document.activeElement.matches(':focus-visible')) return;
     videoPlayer.classList.add('video-controls-hidden');
     videoControls.inert = true;
@@ -1059,6 +1070,8 @@ document.querySelector('#videoFullscreen').onclick = async () => {
   } catch { videoStatus.textContent = 'Fullscreen is unavailable on this device.'; }
 };
 document.addEventListener('fullscreenchange', () => {
+  videoPlayer.classList.remove('video-more-open');
+  videoMore.setAttribute('aria-expanded', 'false');
   clearTimeout(fullscreenControlsTimer);
   videoPlayer.classList.remove('video-controls-hidden');
   videoControls.inert = false;

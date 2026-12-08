@@ -200,6 +200,31 @@
 #videoTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .video-timeline, .video-toolbar { display: flex; align-items: center; gap: 8px; }
 .video-toolbar { flex-wrap: wrap; }
+.video-extras { display: contents; }
+#videoMore { display: none; }
+@media (max-width: 760px), (pointer: coarse) and (max-height: 600px) {
+  .video-player:fullscreen .video-toolbar { position: relative; flex-wrap: nowrap; gap: 4px; }
+  .video-player:fullscreen .video-toolbar > button { min-width: 0; flex: 1; padding-inline: 0; }
+  .video-player:fullscreen #videoMore { display: block; font-size: 20px; }
+  .video-player:fullscreen :is(#videoPlay, #videoMute, #videoFullscreen) { font-size: 0; }
+  .video-player:fullscreen :is(#videoPlay, #videoMute, #videoFullscreen)::after { font-size: 19px; }
+  .video-player:fullscreen #videoPlay::after { content: "▶"; }
+  .video-player:fullscreen #videoPlay[data-playing="true"]::after { content: "Ⅱ"; }
+  .video-player:fullscreen #videoMute::after { content: "🔊"; }
+  .video-player:fullscreen #videoMute[aria-pressed="true"]::after { content: "🔇"; }
+  .video-player:fullscreen #videoFullscreen::after { content: "⤡"; }
+  .video-player:fullscreen .video-extras { display: none; }
+  .video-player:fullscreen.video-more-open .video-extras {
+    position: absolute;
+    inset: auto 0 calc(100% + 12px) auto;
+    display: grid;
+    gap: 6px;
+    padding: 10px;
+    border: 1px solid #fff4;
+    border-radius: 14px;
+    background: #211b32f5;
+  }
+}
 .video-controls .video-toolbar button,
 .video-toolbar select {
   min-height: 40px;
