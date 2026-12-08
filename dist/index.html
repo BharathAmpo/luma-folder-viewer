@@ -12,8 +12,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=60">
-  <link rel="stylesheet" href="library.css?v=60">
+  <link rel="stylesheet" href="styles.css?v=61">
+  <link rel="stylesheet" href="library.css?v=61">
 </head>
 <body>
   <div class="app-shell">
@@ -180,6 +180,7 @@
       <legend>Video player</legend>
       <label>Default speed <select id="defaultVideoSpeed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
       <label><input id="rememberVideo" type="checkbox" checked> Resume videos where I left off</label>
+      <label>Skip interval (seconds) <input id="videoSkipSeconds" type="number" min="1" max="3600" step="1" value="10"></label>
       <label><input id="autoNextVideo" type="checkbox" checked> Play the next video automatically</label>
     </fieldset>
   </dialog>
@@ -219,18 +220,20 @@
         <button id="videoForward" type="button" aria-label="Forward 10 seconds">+10s</button>
         <button id="videoMute" type="button" aria-pressed="false">Mute</button>
         <button id="videoFullscreen" type="button">Fullscreen</button>
-        <button id="videoLock" type="button" aria-label="Lock fullscreen controls" title="Lock controls">🔒</button>
+        <button id="videoLock" type="button" aria-label="Lock fullscreen controls" title="Lock controls"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></button>
         <button id="videoMore" type="button" aria-label="More video controls" aria-controls="videoExtras" aria-expanded="false">⋯</button>
         <div id="videoExtras" class="video-extras">
         <label>Speed <select id="videoSpeed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
         <button id="videoCaptions" type="button">Subtitles</button>
         <button id="videoPopup" type="button">Pop out</button>
+        <label class="video-orientation">Orientation <select id="videoOrientation"><option value="auto">Auto</option><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
         </div>
         </div>
         <input id="videoCaptionFile" type="file" accept=".vtt,text/vtt" hidden>
         <span id="videoStatus" role="status"></span>
       </div>
-      <button id="videoUnlock" type="button" hidden>Unlock controls</button>
+      <button id="videoCenterPlay" type="button" aria-label="Play video">▶</button>
+      <button id="videoUnlock" type="button" aria-label="Unlock controls" hidden><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7-2.6"/></svg></button>
       </section>
       <section id="videoDock" class="mini-player" hidden aria-label="Video mini-player">
         <div id="miniVideoPreview" aria-hidden="true"></div>
@@ -313,7 +316,7 @@
     <h2>Install Luma</h2>
     <div id="installInstructions"></div>
   </dialog>
-  <script src="vendor/pdf.min.js?v=60"></script>
-  <script src="app.js?v=60"></script>
+  <script src="vendor/pdf.min.js?v=61"></script>
+  <script src="app.js?v=61"></script>
 </body>
 </html>

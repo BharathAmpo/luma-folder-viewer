@@ -222,7 +222,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=60',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=61',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -754,7 +754,7 @@ document.addEventListener('keydown', event => {
   if (lightbox.classList.contains('viewing-video')) {
     if (videoControlsLocked) return;
     event.preventDefault();
-    skipVideo(direction * 10);
+    skipVideo(direction * videoSkipInterval());
   } else move(direction);
 });
 document.querySelector('.segmented').addEventListener('click', event => {
@@ -1005,6 +1005,19 @@ function bindViewerSetting(id, apply = () => {}) {
 bindViewerSetting('softImageBackdrop', value => document.body.classList.toggle('soft-image-backdrop', value));
 bindViewerSetting('defaultPdfZoom');
 bindViewerSetting('autoNextVideo');
+const videoSkipSetting = document.querySelector('#videoSkipSeconds');
+function videoSkipInterval() {
+  return Math.min(3600, Math.max(1, Math.round(Number(videoSkipSetting.value) || 10)));
+}
+bindViewerSetting('videoSkipSeconds', () => {
+  const seconds = videoSkipInterval();
+  videoSkipSetting.value = seconds;
+  for (const [id, sign, label] of [['videoBack', '−', 'Back'], ['videoForward', '+', 'Forward']]) {
+    const button = document.getElementById(id);
+    button.textContent = `${sign}${seconds}s`;
+    button.setAttribute('aria-label', `${label} ${seconds} seconds`);
+  }
+});
 bindViewerSetting('defaultMusicSpeed', value => {
   document.querySelector('#audioSpeed').value = value;
   if (dialSpeed.hidden) audioElement.playbackRate = Number(value);
@@ -1074,6 +1087,9 @@ for (const event of ['play', 'pause', 'ended']) {
     const playing = !localVideo.paused && !localVideo.ended;
     videoPlay.textContent = playing ? 'Pause' : 'Play';
     videoPlay.dataset.playing = String(playing);
+    const center = document.querySelector('#videoCenterPlay');
+    center.textContent = playing ? 'Ⅱ' : '▶';
+    center.setAttribute('aria-label', playing ? 'Pause video' : 'Play video');
   });
 }
 localVideo.addEventListener('ended', () => {
@@ -1099,17 +1115,31 @@ function skipVideo(seconds) {
     localVideo.currentTime = Math.max(0, Math.min(localVideo.duration, localVideo.currentTime + seconds));
   }
 }
-localVideo.addEventListener('click', () => {
+localVideo.addEventListener('click', event => {
   if (localVideo.controls) return;
   if (document.fullscreenElement === videoPlayer) {
-    if (videoControlsLocked) return;
-    if (videoPlayer.classList.contains('video-controls-hidden')) revealVideoControls();
-    else hideVideoControls();
+    if (videoControlsLocked) { showVideoUnlock(); return; }
+    const box = localVideo.getBoundingClientRect();
+    const direction = event.clientX - box.left < box.width / 2 ? -1 : 1;
+    if (videoTapTimer && direction === videoTapDirection) {
+      clearTimeout(videoTapTimer);
+      videoTapTimer = null;
+      skipVideo(direction * videoSkipInterval());
+      return;
+    }
+    clearTimeout(videoTapTimer);
+    videoTapDirection = direction;
+    videoTapTimer = setTimeout(() => {
+      videoTapTimer = null;
+      if (videoPlayer.classList.contains('video-controls-hidden')) revealVideoControls();
+      else hideVideoControls();
+    }, 280);
   }
   else videoPlay.click();
 });
-document.querySelector('#videoBack').onclick = () => skipVideo(-10);
-document.querySelector('#videoForward').onclick = () => skipVideo(10);
+document.querySelector('#videoBack').onclick = () => skipVideo(-videoSkipInterval());
+document.querySelector('#videoForward').onclick = () => skipVideo(videoSkipInterval());
+document.querySelector('#videoCenterPlay').onclick = () => { if (!videoControlsLocked) videoPlay.click(); };
 document.querySelector('#videoMute').onclick = () => { localVideo.muted = !localVideo.muted; };
 localVideo.addEventListener('volumechange', () => {
   const button = document.querySelector('#videoMute');
@@ -1119,8 +1149,14 @@ localVideo.addEventListener('volumechange', () => {
 videoSpeed.onchange = () => { localVideo.playbackRate = Number(videoSpeed.value); };
 const videoPlayer = document.querySelector('#videoPlayer');
 let fullscreenControlsTimer;
+let videoTapTimer, videoTapDirection, videoUnlockTimer;
 let videoControlsLocked = false;
 const videoUnlock = document.querySelector('#videoUnlock');
+function showVideoUnlock() {
+  clearTimeout(videoUnlockTimer);
+  videoUnlock.hidden = false;
+  videoUnlockTimer = setTimeout(() => { videoUnlock.hidden = true; }, 2000);
+}
 const videoMore = document.querySelector('#videoMore');
 videoMore.onclick = () => {
   const open = videoPlayer.classList.toggle('video-more-open');
@@ -1155,12 +1191,16 @@ videoPlayer.addEventListener('pointermove', event => {
 });
 document.querySelector('#videoLock').onclick = () => {
   videoControlsLocked = true;
-  videoUnlock.hidden = false;
-  videoUnlock.focus();
+  clearTimeout(videoTapTimer);
+  videoTapTimer = null;
+  videoPlayer.classList.add('video-locked');
+  showVideoUnlock();
   hideVideoControls();
 };
 videoUnlock.onclick = () => {
   videoControlsLocked = false;
+  videoPlayer.classList.remove('video-locked');
+  clearTimeout(videoUnlockTimer);
   videoUnlock.hidden = true;
   revealVideoControls();
 };
@@ -1176,6 +1216,10 @@ document.querySelector('#videoFullscreen').onclick = async () => {
   } catch { videoStatus.textContent = 'Fullscreen is unavailable on this device.'; }
 };
 document.addEventListener('fullscreenchange', () => {
+  clearTimeout(videoTapTimer);
+  clearTimeout(videoUnlockTimer);
+  videoTapTimer = null;
+  videoPlayer.classList.remove('video-locked');
   videoControlsLocked = false;
   videoUnlock.hidden = true;
   videoPlayer.classList.remove('video-more-open');
@@ -1186,6 +1230,24 @@ document.addEventListener('fullscreenchange', () => {
   document.querySelector('#videoFullscreen').textContent =
     document.fullscreenElement?.id === 'videoPlayer' ? 'Exit fullscreen' : 'Fullscreen';
   revealVideoControls();
+});
+const videoOrientation = document.querySelector('#videoOrientation');
+videoOrientation.onchange = async () => {
+  try {
+    if (videoOrientation.value === 'auto') screen.orientation?.unlock?.();
+    else if (screen.orientation?.lock) await screen.orientation.lock(videoOrientation.value);
+    else throw new Error();
+    videoStatus.textContent = '';
+  } catch {
+    videoOrientation.value = 'auto';
+    videoStatus.textContent = 'Orientation lock is unavailable here. Try rotating your device.';
+    revealVideoControls();
+  }
+};
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement === videoPlayer) return;
+  if (videoOrientation.value !== 'auto') screen.orientation?.unlock?.();
+  videoOrientation.value = 'auto';
 });
 document.querySelector('#videoCaptions').onclick = () => document.querySelector('#videoCaptionFile').click();
 document.querySelector('#videoCaptionFile').onchange = event => {
