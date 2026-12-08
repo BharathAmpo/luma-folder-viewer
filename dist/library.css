@@ -35,7 +35,17 @@
 .welcome-video { top: 37px; left: 73px; width: 117px; height: 83px; background: linear-gradient(145deg,#805ad5,#533696); }
 .welcome-video span { width: 25px; height: 29px; margin-left: 4px; background: #f9f5ff; clip-path: polygon(0 0,100% 50%,0 100%); }
 .welcome-music { top: 88px; right: 21px; width: 49px; height: 49px; transform: rotate(9deg); background: #a5f3fc; color: #243058; font: 800 30px/1 system-ui; }
-.audio-player { background: linear-gradient(145deg, #30264b, #11101d 70%); }
+.audio-player {
+  background: radial-gradient(ellipse at top left, #57457c80, transparent 65%), #171423;
+  border-color: #c8b7ff45;
+  box-shadow: inset 0 1px 0 #ffffff24, 0 24px 70px #0009;
+}
+@supports (backdrop-filter: blur(1px)) {
+  .audio-player {
+    background: radial-gradient(ellipse at top left, #57457c65, transparent 65%), #171423b8;
+    backdrop-filter: blur(18px) saturate(125%);
+  }
+}
 .audio-tile, .audio-inline-preview { background: linear-gradient(145deg, #30264b, #11101d); }
 .audio-preview b, .audio-inline-preview b { background: radial-gradient(circle at 34% 30%, #ddd0ff, var(--accent) 45%, #6745bb); }
 .audio-art { background: repeating-radial-gradient(circle, #302a45 0 16px, #211f32 17px 19px); }
@@ -327,6 +337,12 @@
 }
 .audio-queue-menu button[data-queue-action="remove"] { color: #ffc0cc; }
 .audio-tools button { min-width: 44px; min-height: 44px; }
+.audio-player .audio-tools button, .audio-player .audio-main-controls button:not(.audio-play) {
+  background: linear-gradient(#ffffff20, #ffffff0b);
+  border-color: #ffffff30;
+  box-shadow: inset 0 1px 0 #ffffff16;
+}
+.audio-player .audio-tools button[aria-pressed="true"] { border-color: var(--accent); }
 #audioShuffleButton, #audioRepeat { position: relative; display: grid; place-items: center; padding: 0; }
 #audioRepeat small { position: absolute; bottom: 3px; right: 5px; font-weight: 800; }
 .audio-tools button[aria-pressed="true"], .audio-tools button.active { color: var(--accent); }
@@ -361,7 +377,7 @@
 .queue-open .audio-main-controls .audio-play { width: 54px; height: 54px; }
 .queue-open .audio-track-info, .queue-open .audio-details { display: none; }
 .queue-open .audio-tools, .queue-open #audioSettings, .queue-open .audio-error { grid-column: 1 / -1; margin: 0; }
-.queue-open #audioQueue { position: relative; inset: auto; grid-column: 1 / -1; min-width: 0; box-shadow: none; }
+.queue-open #audioQueue { position: relative; inset: auto; grid-column: 1 / -1; min-width: 0; background: #100d1a66; box-shadow: inset 0 1px 0 #ffffff12; }
 .mini-player {
   position: fixed;
   inset: auto 8px calc(58px + env(safe-area-inset-bottom));
