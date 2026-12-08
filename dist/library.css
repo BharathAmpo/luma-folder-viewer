@@ -192,6 +192,7 @@
 }
 .video-player .video-controls:not([hidden]) {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   padding: 12px;
   background: #171322e8;
@@ -203,18 +204,18 @@
 .video-extras { display: contents; }
 #videoMore { display: none; }
 @media (max-width: 760px), (pointer: coarse) and (max-height: 600px) {
-  .video-player:fullscreen .video-toolbar { position: relative; flex-wrap: nowrap; gap: 4px; }
-  .video-player:fullscreen .video-toolbar > button { min-width: 0; flex: 1; padding-inline: 0; }
-  .video-player:fullscreen #videoMore { display: block; font-size: 20px; }
-  .video-player:fullscreen :is(#videoPlay, #videoMute, #videoFullscreen) { font-size: 0; }
-  .video-player:fullscreen :is(#videoPlay, #videoMute, #videoFullscreen)::after { font-size: 19px; }
-  .video-player:fullscreen #videoPlay::after { content: "▶"; }
-  .video-player:fullscreen #videoPlay[data-playing="true"]::after { content: "Ⅱ"; }
-  .video-player:fullscreen #videoMute::after { content: "🔊"; }
-  .video-player:fullscreen #videoMute[aria-pressed="true"]::after { content: "🔇"; }
-  .video-player:fullscreen #videoFullscreen::after { content: "⤡"; }
-  .video-player:fullscreen .video-extras { display: none; }
-  .video-player:fullscreen.video-more-open .video-extras {
+  .video-player .video-toolbar { position: relative; flex-wrap: nowrap; gap: clamp(4px, 1.3vw, 8px); }
+  .video-player .video-toolbar > button { min-width: 0; min-height: 44px; flex: 1; padding-inline: 0; white-space: nowrap; }
+  .video-player #videoMore { display: block; font-size: 20px; }
+  .video-player :is(#videoPlay, #videoMute, #videoFullscreen) { font-size: 0; }
+  .video-player :is(#videoPlay, #videoMute, #videoFullscreen)::after { font-size: 19px; }
+  .video-player #videoPlay::after { content: "▶"; }
+  .video-player #videoPlay[data-playing="true"]::after { content: "Ⅱ"; }
+  .video-player #videoMute::after { content: "🔊"; }
+  .video-player #videoMute[aria-pressed="true"]::after { content: "🔇"; }
+  .video-player #videoFullscreen::after { content: "⤡"; }
+  .video-player .video-extras { display: none; }
+  .video-player.video-more-open .video-extras {
     position: absolute;
     inset: auto 0 calc(100% + 12px) auto;
     display: grid;
