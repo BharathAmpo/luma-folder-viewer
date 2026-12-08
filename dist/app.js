@@ -222,7 +222,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=64',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=65',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -1010,6 +1010,7 @@ function moveBetweenVideos(direction) {
   }
 }
 const videoControls = document.querySelector('#videoControls');
+const videoTopControls = document.querySelector('#videoTopControls');
 const videoDock = document.querySelector('#videoDock');
 const videoSpeed = document.querySelector('#videoSpeed');
 const videoPlay = document.querySelector('#videoPlay');
@@ -1201,16 +1202,19 @@ function hideVideoControls() {
   videoMore.setAttribute('aria-expanded', 'false');
   videoPlayer.classList.add('video-controls-hidden');
   videoControls.inert = true;
+  videoTopControls.inert = true;
 }
 
 function revealVideoControls() {
   if (document.fullscreenElement !== videoPlayer || videoControlsLocked) return;
   videoPlayer.classList.remove('video-controls-hidden');
   videoControls.inert = false;
+  videoTopControls.inert = false;
   clearTimeout(fullscreenControlsTimer);
   fullscreenControlsTimer = setTimeout(() => {
     if (videoPlayer.classList.contains('video-more-open')) return;
-    if (videoControls.contains(document.activeElement) && document.activeElement.matches(':focus-visible')) return;
+    if ((videoControls.contains(document.activeElement) || videoTopControls.contains(document.activeElement)) &&
+        document.activeElement.matches(':focus-visible')) return;
     hideVideoControls();
   }, 2000);
 }
@@ -1264,24 +1268,48 @@ document.addEventListener('fullscreenchange', () => {
   revealVideoControls();
 });
 const videoOrientation = document.querySelector('#videoOrientation');
-videoOrientation.onchange = async () => {
+const videoCaptions = document.querySelector('#videoCaptions');
+let lockedOrientation;
+function nextVideoOrientation() {
+  const landscape = lockedOrientation ? lockedOrientation === 'landscape' : matchMedia('(orientation: landscape)').matches;
+  return landscape ? 'portrait' : 'landscape';
+}
+function updateOrientationLabel() {
+  videoOrientation.textContent = nextVideoOrientation() === 'landscape' ? 'Landscape' : 'Portrait';
+}
+videoOrientation.onclick = async () => {
+  const target = nextVideoOrientation();
+  revealVideoControls();
   try {
-    if (videoOrientation.value === 'auto') screen.orientation?.unlock?.();
-    else if (screen.orientation?.lock) await screen.orientation.lock(videoOrientation.value);
-    else throw new Error();
+    if (!screen.orientation?.lock) throw new Error();
+    await screen.orientation.lock(target);
+    if (document.fullscreenElement !== videoPlayer) return;
+    lockedOrientation = target;
+    updateOrientationLabel();
     videoStatus.textContent = '';
   } catch {
-    videoOrientation.value = 'auto';
     videoStatus.textContent = 'Orientation lock is unavailable here. Try rotating your device.';
     revealVideoControls();
   }
 };
 document.addEventListener('fullscreenchange', () => {
-  if (document.fullscreenElement === videoPlayer) return;
-  if (videoOrientation.value !== 'auto') screen.orientation?.unlock?.();
-  videoOrientation.value = 'auto';
+  const fullscreen = document.fullscreenElement === videoPlayer;
+  videoTopControls.hidden = !fullscreen;
+  videoTopControls.inert = false;
+  if (fullscreen) {
+    videoTopControls.prepend(videoCaptions);
+    updateOrientationLabel();
+  } else {
+    document.querySelector('#videoExtras').insertBefore(videoCaptions, document.querySelector('#videoPopup'));
+    if (lockedOrientation) screen.orientation?.unlock?.();
+    lockedOrientation = undefined;
+  }
 });
-document.querySelector('#videoCaptions').onclick = () => document.querySelector('#videoCaptionFile').click();
+screen.orientation?.addEventListener?.('change', updateOrientationLabel);
+videoCaptions.onclick = () => {
+  revealVideoControls();
+  document.querySelector('#videoCaptionFile').click();
+};
 document.querySelector('#videoCaptionFile').onchange = event => {
   const file = event.target.files[0];
   event.target.value = '';
