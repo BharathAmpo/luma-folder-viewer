@@ -220,7 +220,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=52',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=53',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -394,15 +394,21 @@ function createTile(img,index){
   const button=document.createElement('button');button.className='tile';button.type='button';button.dataset.index=index;button.setAttribute('aria-label',`Open ${img.name}`);
   if(img.type==='pdf'){button.classList.add('pdf-tile');const preview=document.createElement('span');preview.className='pdf-preview';preview.innerHTML='<b>PDF</b><span>Document</span>';button.append(preview)}else if(img.type==='image'){const pic=document.createElement('img');pic.src=img.thumbUrl||img.url;pic.alt=img.name;pic.loading='lazy';pic.decoding='async';button.append(pic)}else if(img.type==='audio'){button.classList.add('audio-tile');const preview=document.createElement('span');preview.className='audio-preview';preview.innerHTML=`<b>♪</b><span>${escapeHtml(getFileExtension(img.name))} audio</span>`;button.append(preview)}else{button.classList.add('file-tile');const preview=document.createElement('span');preview.className='file-preview';const badge=document.createElement('b');badge.textContent=getFileExtension(img.name);const kind=document.createElement('span');kind.textContent=getFileKind(img.file);preview.append(badge,kind);button.append(preview)}
   const info=document.createElement('span');info.className='tile-info';info.textContent=img.name;const details=document.createElement('small');details.textContent=`${img.folder} · ${getFileExtension(img.name)} · ${formatBytes(img.size)}`;info.append(details);button.append(info);
-  if (gridSize !== 'list' || viewMode !== 'grid') return button;
-  if (img.type === 'audio' || img.type === 'video') {
+  const isList = gridSize === 'list' && viewMode === 'grid';
+  if (!isList && !(librarySection === 'audio' && img.type === 'audio')) return button;
+  if (isList && (img.type === 'audio' || img.type === 'video')) {
     const duration = document.createElement('span');
     details.append(duration);
     durationRows.set(button, {label: duration, item: img});
     durationObserver.observe(button);
   }
   const row = document.createElement('div');
-  row.className = 'list-file-row';
+  row.className = isList ? 'list-file-row' : 'music-card-row';
+  row.append(button, createFileActionsButton(img));
+  return row;
+}
+
+function createFileActionsButton(img) {
   const actions = document.createElement('button');
   actions.type = 'button';
   actions.className = 'icon-button file-row-actions';
@@ -410,14 +416,15 @@ function createTile(img,index){
   actions.setAttribute('aria-label', `Actions for ${img.name}`);
   actions.setAttribute('aria-haspopup', 'dialog');
   actions.addEventListener('click', () => showFileActions(img));
-  row.append(button, actions);
-  return row;
+  return actions;
 }
 
 const fileActions = document.querySelector('#fileActions');
 let actionFile;
 function showFileActions(item) {
   actionFile = item;
+  document.querySelector('#actionPlayNow').hidden = item.type !== 'audio';
+  document.querySelector('#actionPlayNext').hidden = item.type !== 'audio' || item === currentTrack;
   document.querySelector('#actionFileName').textContent = item.name;
   document.querySelector('#actionFileDetails').textContent = `${item.path} · ${getFileExtension(item.name)} · ${formatBytes(item.size)}`;
   document.querySelector('#fileActionStatus').textContent = '';
@@ -428,6 +435,28 @@ document.querySelector('#actionOpenFile').onclick = () => {
   fileActions.close();
   if (index >= 0) openLightbox(index);
 };
+function playFromLibrary(item, next) {
+  fileActions.close();
+  if (!currentTrack) {
+    prepareAudioQueue(item);
+    loadAudio(item);
+    return;
+  }
+  if (item === currentTrack) {
+    audioElement.play().catch(updateAudioPlayButton);
+    return;
+  }
+  if (!audioItemByPath(item.path)) audioLibrary.push(item);
+  if (next) {
+    audioHistory = audioHistory.filter(path => path !== item.path);
+    audioQueue = [item.path, ...audioQueue.filter(path => path !== item.path)];
+    renderAudioQueue();
+  } else {
+    playAudioPath(item.path);
+  }
+}
+document.querySelector('#actionPlayNow').onclick = () => playFromLibrary(actionFile, false);
+document.querySelector('#actionPlayNext').onclick = () => playFromLibrary(actionFile, true);
 document.querySelector('#actionCopyPath').onclick = async () => {
   const status = document.querySelector('#fileActionStatus');
   try {
@@ -453,6 +482,9 @@ function renderImageView(){
   imageViewIndex=Math.max(0,Math.min(imageViewIndex,visible.length-1));const img=visible[imageViewIndex];
   const media=img.type==='pdf'?`<span class="pdf-inline-preview"><b>PDF</b><span>${escapeHtml(img.name)}</span><small>Open document</small></span>`:img.type==='image'?`<img src="${img.url}" alt="${escapeHtml(img.name)}">`:img.type==='audio'?`<span class="audio-inline-preview"><b>♪</b><span>${escapeHtml(img.name)}</span><small>${escapeHtml(getFileExtension(img.name))} audio · ${formatBytes(img.size)}</small></span>`:`<span class="file-inline-preview"><b>${escapeHtml(getFileExtension(img.name))}</b><span>${escapeHtml(img.name)}</span><small>${escapeHtml(getFileKind(img.file))} · ${formatBytes(img.size)}</small></span>`;
   galleryGrid.innerHTML=`<div class="image-stage"><button type="button" class="image-step" data-step="-1" aria-label="Previous file">‹</button><button type="button" class="image-focus" data-index="${imageViewIndex}" aria-label="Open ${escapeHtml(img.name)} fullscreen">${media}</button><button type="button" class="image-step" data-step="1" aria-label="Next file">›</button></div><div class="image-details"><strong>${escapeHtml(img.name)}</strong><span>${escapeHtml(img.folder)} · ${imageViewIndex+1} of ${visible.length}</span></div>`;
+  if (librarySection === 'audio' && img.type === 'audio') {
+    galleryGrid.querySelector('.image-details').append(createFileActionsButton(img));
+  }
 }
 
 function setViewMode(mode,rerender=true){
@@ -555,6 +587,8 @@ function scrollQueueToCurrent() {
 function toggleAudioQueue(open) {
   const queue = document.querySelector('#audioQueue');
   queue.hidden = !open;
+  audioPlayer.classList.toggle('queue-open', open);
+  if (open) audioPlayer.querySelector('.audio-details').open = false;
   document.querySelector('#audioQueueToggle').setAttribute('aria-expanded', String(open));
   if (open) scrollQueueToCurrent();
 }
@@ -1008,7 +1042,7 @@ function revealVideoControls() {
     if (videoControls.contains(document.activeElement) && document.activeElement.matches(':focus-visible')) return;
     videoPlayer.classList.add('video-controls-hidden');
     videoControls.inert = true;
-  }, 3000);
+  }, 2000);
 }
 for (const event of ['pointermove', 'pointerdown', 'input', 'change', 'focusout']) {
   videoPlayer.addEventListener(event, revealVideoControls);
