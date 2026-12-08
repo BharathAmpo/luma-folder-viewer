@@ -163,6 +163,9 @@
 .size-list .tile-info small { display: block; margin-top: 3px; color: var(--muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
 .list-file-row { position: relative; min-width: 0; }
 #lightboxImage, .image-focus > img { touch-action: pan-y pinch-zoom; }
+@media (hover: none) and (pointer: coarse) {
+  #lightbox.viewing-image .lightbox-nav { display: none; }
+}
 .file-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .file-selection button { min-height: 44px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .file-selection button:disabled { opacity: .55; }
