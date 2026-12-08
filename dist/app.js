@@ -222,7 +222,7 @@ installButton.addEventListener('click',async()=>{
 });
 document.querySelector('#installClose').addEventListener('click',()=>document.querySelector('#installDialog').close());
 document.querySelector('#clearCacheButton').addEventListener('click',()=>document.querySelector('#librarySettings').showModal());
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=62',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=63',{updateViaCache:'none'}).then(registration=>registration.update()).catch(console.error));
 const appShell=document.querySelector('.app-shell');
 const libraryToggle=document.querySelector('#libraryToggle');
 libraryToggle.addEventListener('click',()=>{
@@ -1176,7 +1176,8 @@ document.querySelector('#videoCenterPlay').onclick = () => { if (!videoControlsL
 document.querySelector('#videoMute').onclick = () => { localVideo.muted = !localVideo.muted; };
 localVideo.addEventListener('volumechange', () => {
   const button = document.querySelector('#videoMute');
-  button.textContent = localVideo.muted ? 'Unmute' : 'Mute';
+  button.title = localVideo.muted ? 'Unmute' : 'Mute';
+  button.setAttribute('aria-label', button.title);
   button.setAttribute('aria-pressed', String(localVideo.muted));
 });
 videoSpeed.onchange = () => { localVideo.playbackRate = Number(videoSpeed.value); };
@@ -1260,8 +1261,9 @@ document.addEventListener('fullscreenchange', () => {
   clearTimeout(fullscreenControlsTimer);
   videoPlayer.classList.remove('video-controls-hidden');
   videoControls.inert = false;
-  document.querySelector('#videoFullscreen').textContent =
-    document.fullscreenElement?.id === 'videoPlayer' ? 'Exit fullscreen' : 'Fullscreen';
+  const fullscreenButton = document.querySelector('#videoFullscreen');
+  fullscreenButton.title = document.fullscreenElement === videoPlayer ? 'Exit fullscreen' : 'Enter fullscreen';
+  fullscreenButton.setAttribute('aria-label', fullscreenButton.title);
   revealVideoControls();
 });
 const videoOrientation = document.querySelector('#videoOrientation');

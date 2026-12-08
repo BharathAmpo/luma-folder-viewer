@@ -218,13 +218,10 @@
   .video-player .video-toolbar { position: relative; flex-wrap: nowrap; gap: clamp(4px, 1.3vw, 8px); }
   .video-player .video-toolbar > button { min-width: 0; min-height: 44px; flex: 1; padding-inline: 0; white-space: nowrap; }
   .video-player #videoMore { display: block; font-size: 20px; }
-  .video-player :is(#videoPlay, #videoMute, #videoFullscreen) { font-size: 0; }
-  .video-player :is(#videoPlay, #videoMute, #videoFullscreen)::after { font-size: 19px; }
+  .video-player #videoPlay { font-size: 0; }
+  .video-player #videoPlay::after { font-size: 19px; }
   .video-player #videoPlay::after { content: "▶"; }
   .video-player #videoPlay[data-playing="true"]::after { content: "Ⅱ"; }
-  .video-player #videoMute::after { content: "🔊"; }
-  .video-player #videoMute[aria-pressed="true"]::after { content: "🔇"; }
-  .video-player #videoFullscreen::after { content: "⤡"; }
   .video-player .video-extras { display: none; }
   .video-player.video-more-open .video-extras {
     position: absolute;
@@ -246,6 +243,12 @@
   color: #faf7f2;
 }
 .video-toolbar select { padding-inline: 8px; color-scheme: dark; }
+.video-toolbar .video-icon-button { display: inline-grid; place-items: center; min-width: 44px; }
+.video-icon-button svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#videoMute[aria-pressed="false"] .sound-off,
+#videoMute[aria-pressed="true"] .sound-on,
+.video-player:not(:fullscreen) .collapse-icon,
+.video-player:fullscreen .expand-icon { display: none; }
 .video-toolbar button:hover { background: #ffffff29; }
 .video-toolbar #videoPlay { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
 .video-toolbar label { display: inline-flex; align-items: center; gap: 5px; }
