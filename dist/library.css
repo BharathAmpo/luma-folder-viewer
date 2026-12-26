@@ -9,6 +9,14 @@
   --secondary: #67e8f9;
   --heading-accent: #6642a8;
 }
+@media (max-height: 600px) {
+  #emptyState .empty-art { display: none; }
+  #emptyState h1 { font-size: clamp(26px, 6dvh, 42px) !important; }
+}
+@media (max-height: 460px) {
+  #emptyState .lede, #emptyState .hint, #emptyState .eyebrow { display: none; }
+  #emptyState h1 { margin-bottom: 12px; }
+}
 :root.dark {
   --bg: #10101b;
   --surface: #1d1c2b;
@@ -89,6 +97,20 @@
   corner-shape: squircle;
 }
 .app-shell { margin-bottom: calc(58px + env(safe-area-inset-bottom)); }
+html:has(#emptyState:not([hidden])), body:has(#emptyState:not([hidden])) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.app-shell:has(#emptyState:not([hidden])) {
+  height: calc(100dvh - 58px - env(safe-area-inset-bottom));
+  min-height: 0;
+  grid-template-rows: 76px minmax(0, 1fr);
+}
+#emptyState {
+  height: 100%;
+  min-height: 0;
+  padding: 12px 20px;
+}
 .gallery-heading { flex: 1; min-width: 0; width: 100%; }
 .gallery-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .gallery-title-row h1 { min-width: 0; overflow-wrap: anywhere; }
@@ -514,6 +536,24 @@
   .topbar .settings-toggle { grid-area: 1 / 2; justify-self: end; margin-left: 0; }
   .media-nav button { flex: 1; padding-inline: 2px; }
   .app-shell { margin-bottom: calc(122px + env(safe-area-inset-bottom)); }
+  .app-shell:not(:has(#installButton:not([hidden]))) { grid-template-rows: 60px minmax(0, 1fr); }
+  .topbar:not(:has(#installButton:not([hidden]))) { grid-template-rows: 60px; }
+  .topbar:not(:has(#installButton:not([hidden]))) .actions { display: none; }
+  .app-shell:has(#emptyState:not([hidden])) {
+    height: calc(100dvh - 122px - env(safe-area-inset-bottom));
+    grid-template-rows: 60px minmax(0, 1fr);
+  }
+  .app-shell.library-collapsed:has(#emptyState:not([hidden])) {
+    height: calc(100dvh - 58px - env(safe-area-inset-bottom));
+    margin-bottom: calc(58px + env(safe-area-inset-bottom));
+  }
+  .app-shell:has(#emptyState:not([hidden])):has(#installButton:not([hidden])) {
+    grid-template-rows: 116px minmax(0, 1fr);
+  }
+  #emptyState .empty-art { zoom: .85; flex-shrink: 0; }
+  #emptyState h1 { font-size: clamp(30px, 7.6vw, 48px); }
+  #emptyState .lede { margin-block: clamp(8px, 2dvh, 22px); font-size: clamp(13px, 3.7vw, 17px); }
+  #emptyState .eyebrow, #emptyState .hint { margin-block: 6px; }
   .app-shell .sidebar { bottom: calc(58px + env(safe-area-inset-bottom)); }
   .has-mini-player .app-shell { margin-bottom: calc(178px + env(safe-area-inset-bottom)); }
   .has-mini-player .app-shell .sidebar { bottom: calc(114px + env(safe-area-inset-bottom)); }
